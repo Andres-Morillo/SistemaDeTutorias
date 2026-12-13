@@ -12,18 +12,18 @@
 
       <template v-if="page === 'inicio' && role === 'estudiante'">
         <section class="stats-grid student-stats" aria-label="Resumen académico">
-          <article class="stat-card green"><span class="stat-icon">✓</span><small>Asistencia del mes</small><strong>92%</strong><span>Muy buen ritmo</span></article>
-          <article class="stat-card purple"><span class="stat-icon">▣</span><small>Tutorías próximas</small><strong>2</strong><span>Esta semana</span></article>
-          <article class="stat-card yellow"><span class="stat-icon">▤</span><small>Materias en seguimiento</small><strong>1</strong><span>Matemática</span></article>
+          <article class="stat-card green"><span class="stat-icon">✓</span><small>Asistencia de muestra</small><strong>{{ attendancePercent }}%</strong><span>Registro del conjunto de prueba</span></article>
+          <article class="stat-card purple"><span class="stat-icon">▣</span><small>Tutorías próximas</small><strong>{{ upcomingTutoringCount }}</strong><span>En la agenda de demostración</span></article>
+          <article class="stat-card yellow"><span class="stat-icon">▤</span><small>Estudiantes en seguimiento</small><strong>{{ followUpCount }}</strong><span>En los seis cursos</span></article>
         </section>
         <section class="portal-card">
           <div class="card-heading"><div><span class="section-label">Agenda</span><h2>Próximas tutorías</h2></div></div>
           <div v-for="item in studentAgenda" :key="item.id" class="list-row">
-            <span class="row-icon" :class="item.color">{{ item.icon }}</span>
-            <span class="row-copy"><strong>{{ item.title }}</strong><small>{{ item.detail }}</small></span>
-            <span class="row-date">{{ item.date }}</span>
+            <span class="row-icon purple">▣</span>
+            <span class="row-copy"><strong>{{ item.subject }} · {{ item.course }}</strong><small>{{ item.teacher }} · {{ item.status }}</small></span>
+            <span class="row-date">{{ formatDate(item.date) }} · {{ item.time }}</span>
           </div>
-          <p class="sample-note">Información de ejemplo para la vista previa del sistema.</p>
+          <p v-if="studentAgenda.length === 0" class="sample-note">No hay tutorías de muestra en la agenda.</p>
         </section>
       </template>
 
@@ -52,7 +52,7 @@
               <span>{{ item.icon }}</span><strong>{{ item.label }}</strong><small>{{ item.description }}</small>
             </button>
           </div>
-          <p class="sample-note">Los indicadores y registros de este panel son datos de muestra.</p>
+          <p class="sample-note">Indicadores calculados a partir de los datos sintéticos de Supabase.</p>
         </section>
       </template>
 
@@ -90,7 +90,7 @@
               </tbody>
             </table>
           </div>
-          <p class="sample-note">Listado de ejemplo. Las modificaciones locales se mantienen en esta sesión de prueba.</p>
+          <p class="sample-note">Listado sintético de solo lectura.</p>
         </section>
       </template>
 
@@ -102,42 +102,33 @@
           </div>
           <div class="table-scroll">
             <table>
-              <thead><tr><th>Fecha y hora</th><th>Estudiante / curso</th><th>Materia</th><th>Docente</th><th>Estado</th><th>Acción</th></tr></thead>
+              <thead><tr><th>Fecha y hora</th><th>Estudiante / curso</th><th>Materia</th><th>Docente</th><th>Estado</th></tr></thead>
               <tbody>
                 <tr v-for="item in filteredTutoring" :key="item.id">
-                  <td>{{ item.date }}<small class="table-secondary">{{ item.time }}</small></td>
+                  <td>{{ formatDate(item.date) }}<small class="table-secondary">{{ item.time }}</small></td>
                   <td>{{ item.student }}<small class="table-secondary">{{ item.course }}</small></td>
                   <td>{{ item.subject }}</td><td>{{ item.teacher }}</td>
                   <td><span class="status-badge" :class="statusClass(item.status)">{{ item.status }}</span></td>
-                  <td><button class="action-link" type="button" @click="toggleTutoring(item)">{{ item.status === 'Realizada' ? 'Marcar pendiente' : 'Marcar realizada' }}</button></td>
                 </tr>
-                <tr v-if="filteredTutoring.length === 0"><td class="empty-cell" colspan="6">No hay tutorías para este filtro.</td></tr>
+                <tr v-if="filteredTutoring.length === 0"><td class="empty-cell" colspan="5">No hay tutorías para este filtro.</td></tr>
               </tbody>
             </table>
           </div>
-          <p v-if="actionMessage" class="feedback-message" role="status">{{ actionMessage }}</p>
-          <p class="sample-note">Las acciones actualizan el estado en el navegador. La agenda mostrada es de ejemplo.</p>
+          <p class="sample-note">Agenda sintética de solo lectura.</p>
         </section>
       </template>
 
       <template v-else-if="page === 'observaciones-coordinacion'">
         <section class="portal-card">
           <div class="card-heading"><div><span class="section-label">Acompañamiento escolar</span><h2>Observaciones registradas</h2></div><span class="count-badge">{{ observations.length }} observaciones</span></div>
-          <form class="observation-form" @submit.prevent="addObservation">
-            <label class="field"><span>Estudiante</span><select v-model="newObservation.student"><option v-for="student in studentNames" :key="student">{{ student }}</option></select></label>
-            <label class="field"><span>Tipo</span><select v-model="newObservation.type"><option>Académica</option><option>Asistencia</option><option>Convivencia</option><option>Reconocimiento</option></select></label>
-            <label class="field observation-description"><span>Detalle de seguimiento</span><input v-model.trim="newObservation.detail" type="text" placeholder="Escribí una observación" required maxlength="180" /></label>
-            <button class="primary-button" type="submit">Agregar observación <span>＋</span></button>
-          </form>
           <div class="observation-list">
             <article v-for="item in observations" :key="item.id" class="observation-row">
               <span class="row-icon purple">{{ item.type === 'Asistencia' ? '◷' : item.type === 'Reconocimiento' ? '☆' : '▤' }}</span>
               <div class="row-copy"><strong>{{ item.student }} <span class="type-tag">{{ item.type }}</span></strong><small>{{ item.detail }}</small><small>{{ item.date }} · {{ item.author }}</small></div>
-              <button class="remove-button" type="button" :aria-label="`Eliminar observación de ${item.student}`" @click="removeObservation(item.id)">×</button>
             </article>
           </div>
-          <p v-if="actionMessage" class="feedback-message" role="status">{{ actionMessage }}</p>
-          <p class="sample-note">Las nuevas observaciones se guardan solo en este navegador para la demostración.</p>
+          <p v-if="observations.length === 0" class="sample-note">No hay observaciones para mostrar.</p>
+          <p class="sample-note">Observaciones sintéticas de solo lectura.</p>
         </section>
       </template>
 
@@ -151,11 +142,12 @@
 </template>
 
 <script setup>
-import { computed, reactive, ref } from 'vue'
+import { computed, ref } from 'vue'
 
 const props = defineProps({
   page: { type: String, default: 'inicio' },
-  session: { type: Object, default: () => ({}) }
+  session: { type: Object, default: () => ({}) },
+  demoData: { type: Object, required: true }
 })
 
 const emit = defineEmits(['navigate'])
@@ -169,7 +161,7 @@ const pageInfo = {
   'profesores-coordinacion': { title: 'Profesores', description: 'Consultá docentes y sus áreas de acompañamiento.' },
   'tutorias-preceptoria': { title: 'Tutorías', description: 'Revisá las tutorías programadas y su estado.' },
   'tutorias-coordinacion': { title: 'Tutorías', description: 'Supervisá las tutorías programadas en la institución.' },
-  'observaciones-coordinacion': { title: 'Observaciones', description: 'Registrá y consultá notas de seguimiento escolar.' }
+  'observaciones-coordinacion': { title: 'Observaciones', description: 'Consultá notas de seguimiento escolar.' }
 }
 
 const dashboards = {
@@ -187,7 +179,7 @@ const dashboards = {
       { label: 'Materias a cargo', value: '2', note: 'este ciclo lectivo', icon: '▤', color: 'blue' }
     ],
     links: [
-      { id: 'nueva-citacion', label: 'Nueva citación', description: 'Programá un encuentro', icon: '＋', color: 'yellow' },
+      { id: 'nueva-citacion', label: 'Vista de citación', description: 'Revisar el formulario de muestra', icon: '＋', color: 'yellow' },
       { id: 'estudiantes-docente', label: 'Mis estudiantes', description: 'Ver cursos y seguimiento', icon: '👥', color: 'green' },
       { id: 'horarios', label: 'Mis horarios', description: 'Consultar tutorías', icon: '◷', color: 'blue' },
       { id: 'reporte-docente', label: 'Reportes', description: 'Revisar actividad', icon: '▤', color: 'purple' }
@@ -202,7 +194,7 @@ const dashboards = {
       { label: 'Alertas de seguimiento', value: '5', note: 'para revisar', icon: '△', color: 'yellow' }
     ],
     links: [
-      { id: 'asistencia', label: 'Asistencia', description: 'Registrar presentes y ausentes', icon: '✓', color: 'green' },
+      { id: 'asistencia', label: 'Asistencia', description: 'Consultar el registro de muestra', icon: '✓', color: 'green' },
       { id: 'estudiantes-preceptoria', label: 'Estudiantes', description: 'Consultar cursos', icon: '👥', color: 'blue' },
       { id: 'tutorias-preceptoria', label: 'Tutorías', description: 'Revisar agenda', icon: '▣', color: 'yellow' }
     ]
@@ -230,10 +222,10 @@ const dashboards = {
       { label: 'Observaciones', value: '12', note: 'por revisar', icon: '▤', color: 'blue' }
     ],
     links: [
-      { id: 'estudiantes-coordinacion', label: 'Estudiantes', description: 'Ver y gestionar', icon: '👥', color: 'green' },
+      { id: 'estudiantes-coordinacion', label: 'Estudiantes', description: 'Consultar seguimiento', icon: '👥', color: 'green' },
       { id: 'profesores-coordinacion', label: 'Profesores', description: 'Ver equipo docente', icon: '♙', color: 'purple' },
       { id: 'observaciones-coordinacion', label: 'Observaciones', description: 'Registrar seguimientos', icon: '▤', color: 'blue' },
-      { id: 'tutorias-coordinacion', label: 'Tutorías', description: 'Gestionar agenda', icon: '▣', color: 'yellow' }
+      { id: 'tutorias-coordinacion', label: 'Tutorías', description: 'Consultar agenda', icon: '▣', color: 'yellow' }
     ]
   }
 }
@@ -241,126 +233,67 @@ const dashboards = {
 const role = computed(() => props.session.role || 'docente')
 const roleNames = { estudiante: 'Estudiante', docente: 'Docente', preceptor: 'Preceptoría', director: 'Dirección', coordinador: 'Coordinación' }
 const roleName = computed(() => roleNames[role.value] || 'Institución')
-const dashboard = computed(() => dashboards[role.value] || dashboards.docente)
+const studentCount = computed(() => props.demoData.students.length)
+const teacherCount = computed(() => props.demoData.teachers.length)
+const pendingCitationCount = computed(() => props.demoData.citations.filter((item) => item.status === 'Pendiente').length)
+const now = new Date()
+const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+const upcomingTutorings = computed(() => props.demoData.tutorings.filter((item) =>
+  item.date >= today && ['Programada', 'Pendiente'].includes(item.status)
+))
+const upcomingTutoringCount = computed(() => upcomingTutorings.value.length)
+const followUpCount = computed(() => props.demoData.students.filter((item) => item.status === 'En seguimiento').length)
+const attendancePercent = computed(() => {
+  const decidedAttendance = props.demoData.attendance.filter((item) => item.status !== 'Pendiente')
+  if (!decidedAttendance.length) return 0
+  const present = decidedAttendance.filter((item) => item.status === 'Presente').length
+  return Math.round((present / decidedAttendance.length) * 100)
+})
+const dynamicStats = computed(() => ({
+  docente: [studentCount.value, upcomingTutoringCount.value, pendingCitationCount.value, props.demoData.subjects.length],
+  preceptor: [studentCount.value, `${attendancePercent.value}%`, upcomingTutoringCount.value, props.demoData.observations.length],
+  director: [studentCount.value, teacherCount.value, `${attendancePercent.value}%`, 3],
+  coordinador: [studentCount.value, teacherCount.value, props.demoData.tutorings.length, props.demoData.observations.length]
+}))
+const dashboard = computed(() => {
+  const config = dashboards[role.value] || dashboards.docente
+  const values = dynamicStats.value[role.value] || dynamicStats.value.docente
+  return {
+    ...config,
+    stats: config.stats.map((stat, index) => ({ ...stat, value: values[index] }))
+  }
+})
 const pageTitle = computed(() => props.page === 'inicio' ? dashboard.value.title : (pageInfo[props.page]?.title || 'Gestión institucional'))
 const pageDescription = computed(() => props.page === 'inicio' ? `Hola, ${props.session.name || roleName.value}. ${pageInfo.inicio.description}` : (pageInfo[props.page]?.description || ''))
 const isStudentList = computed(() => props.page.startsWith('estudiantes-'))
 const search = ref('')
 const yearFilter = ref('Todos')
 const statusFilter = ref('Todos')
-const actionMessage = ref('')
 const years = [1, 2, 3, 4, 5, 6]
 
-const seedStudents = [
-  { id: 1, name: 'María Gómez', year: 4, group: 'A', teacher: 'Juan Pérez', area: '4° A', status: 'En seguimiento', statusClass: 'status-follow', followUp: 'Tutoría de Matemática' },
-  { id: 2, name: 'Lucas Díaz', year: 4, group: 'A', teacher: 'Juan Pérez', area: '4° A', status: 'Activo', statusClass: 'status-active', followUp: 'Citación pendiente' },
-  { id: 3, name: 'Sofía López', year: 3, group: 'B', teacher: 'Ana Torres', area: '3° B', status: 'Activo', statusClass: 'status-active', followUp: 'Seguimiento de trabajos' },
-  { id: 4, name: 'Bruno Acosta', year: 2, group: 'A', teacher: 'Carla Méndez', area: '2° A', status: 'En seguimiento', statusClass: 'status-follow', followUp: 'Asistencia' },
-  { id: 5, name: 'Valentina Cruz', year: 5, group: 'A', teacher: 'Diego Romero', area: '5° A', status: 'Activo', statusClass: 'status-active', followUp: 'Sin alertas' },
-  { id: 6, name: 'Emma Gil', year: 6, group: 'B', teacher: 'Ana Torres', area: '6° B', status: 'Activo', statusClass: 'status-active', followUp: 'Tutoría de Historia' }
-]
-const seedTeachers = [
-  { id: 1, name: 'Juan Pérez', area: 'Programación', status: 'Activo', statusClass: 'status-active', followUp: '4° A · 5° B' },
-  { id: 2, name: 'Ana Torres', area: 'Matemática e Historia', status: 'Activo', statusClass: 'status-active', followUp: '3° B · 6° B' },
-  { id: 3, name: 'Carla Méndez', area: 'Lengua y Literatura', status: 'Activo', statusClass: 'status-active', followUp: '2° A · 3° A' },
-  { id: 4, name: 'Diego Romero', area: 'Física', status: 'A revisar', statusClass: 'status-follow', followUp: 'Falta actualizar horario' }
-]
-
-const records = computed(() => isStudentList.value ? seedStudents : seedTeachers)
+const records = computed(() => isStudentList.value ? props.demoData.students : props.demoData.teachers)
 const filteredRecords = computed(() => records.value.filter((record) => {
-  const matchesSearch = `${record.name} ${record.area} ${record.teacher || ''} ${record.followUp}`.toLocaleLowerCase('es').includes(search.value.trim().toLocaleLowerCase('es'))
+  const matchesSearch = `${record.name} ${record.area || ''} ${record.teacher || ''} ${record.followUp}`.toLocaleLowerCase('es').includes(search.value.trim().toLocaleLowerCase('es'))
   const matchesYear = yearFilter.value === 'Todos' || String(record.year) === String(yearFilter.value)
   return matchesSearch && (!isStudentList.value || matchesYear)
 }))
 
-const studentAgenda = [
-  { id: 1, title: 'Tutoría de Matemática', detail: 'Ana Torres · Aula 2', date: 'Martes · 10:30', icon: '∑', color: 'green' },
-  { id: 2, title: 'Apoyo en Historia', detail: 'Ana Torres · Biblioteca', date: 'Jueves · 12:00', icon: '▤', color: 'purple' }
-]
-
-const seedTutorings = [
-  { id: 1, date: '22/10/2026', time: '10:30', student: 'María Gómez', course: '4° A', subject: 'Matemática', teacher: 'Ana Torres', status: 'Programada' },
-  { id: 2, date: '22/10/2026', time: '12:00', student: 'Lucas Díaz', course: '4° A', subject: 'Programación', teacher: 'Juan Pérez', status: 'Pendiente' },
-  { id: 3, date: '23/10/2026', time: '09:00', student: 'Emma Gil', course: '6° B', subject: 'Historia', teacher: 'Ana Torres', status: 'Realizada' }
-]
-const tutorings = ref(loadCollection('tutoScript.tutorings', seedTutorings))
+const studentAgenda = computed(() => upcomingTutorings.value.slice(0, 3))
+const tutorings = computed(() => props.demoData.tutorings)
 const filteredTutoring = computed(() => tutorings.value.filter((item) => statusFilter.value === 'Todos' || item.status === statusFilter.value))
-const seedObservations = [
-  { id: 1, student: 'María Gómez', type: 'Académica', detail: 'Reforzar contenidos de fracciones y resolución de problemas.', date: '20/10/2026', author: 'Ana Torres' },
-  { id: 2, student: 'Bruno Acosta', type: 'Asistencia', detail: 'Se acordó seguimiento semanal de asistencia.', date: '19/10/2026', author: 'Equipo de preceptoría' }
-]
-const observations = ref(loadCollection('tutoScript.observations', seedObservations))
-const studentNames = seedStudents.map((student) => student.name)
-const newObservation = reactive({ student: studentNames[0], type: 'Académica', detail: '' })
-
-function loadCollection(key, fallback) {
-  try {
-    const stored = localStorage.getItem(key)
-    return stored ? JSON.parse(stored) : fallback
-  } catch (error) {
-    console.error(`No se pudieron cargar los datos de muestra (${key}).`, error)
-    return fallback
-  }
-}
+const observations = computed(() => props.demoData.observations)
 
 function initials(name) {
   return name.split(' ').map((part) => part[0]).slice(0, 2).join('').toLocaleUpperCase('es')
 }
 
+function formatDate(value) {
+  const [year, month, day] = value.split('-')
+  return `${day}/${month}/${year}`
+}
+
 function statusClass(status) {
   return status === 'Realizada' ? 'status-active' : status === 'Programada' ? 'status-follow' : 'status-pending'
-}
-
-function persistCollection(key, value) {
-  try {
-    localStorage.setItem(key, JSON.stringify(value))
-    return true
-  } catch (error) {
-    console.error(`No se pudieron guardar los datos de muestra (${key}).`, error)
-    return false
-  }
-}
-
-function toggleTutoring(item) {
-  const previousStatus = item.status
-  item.status = item.status === 'Realizada' ? 'Pendiente' : 'Realizada'
-  if (persistCollection('tutoScript.tutorings', tutorings.value)) {
-    actionMessage.value = 'Estado de tutoría actualizado en este navegador.'
-    return
-  }
-  item.status = previousStatus
-  actionMessage.value = 'No se pudo guardar el cambio. Revisá el almacenamiento del navegador.'
-}
-
-function addObservation() {
-  const observation = {
-    id: Date.now(),
-    student: newObservation.student,
-    type: newObservation.type,
-    detail: newObservation.detail,
-    date: new Intl.DateTimeFormat('es-AR').format(new Date()),
-    author: props.session.name || roleName.value
-  }
-  observations.value.unshift(observation)
-  if (!persistCollection('tutoScript.observations', observations.value)) {
-    observations.value.shift()
-    actionMessage.value = 'No se pudo guardar la observación. Revisá el almacenamiento del navegador.'
-    return
-  }
-  actionMessage.value = 'Observación agregada en este navegador.'
-  newObservation.detail = ''
-}
-
-function removeObservation(id) {
-  const index = observations.value.findIndex((item) => item.id === id)
-  if (index < 0) return
-  const [removed] = observations.value.splice(index, 1)
-  if (persistCollection('tutoScript.observations', observations.value)) {
-    actionMessage.value = 'Observación eliminada.'
-    return
-  }
-  if (removed) observations.value.splice(index, 0, removed)
-  actionMessage.value = 'No se pudo eliminar la observación. Revisá el almacenamiento del navegador.'
 }
 </script>
 

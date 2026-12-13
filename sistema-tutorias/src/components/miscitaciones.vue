@@ -189,31 +189,14 @@
 import { computed, reactive, ref, watch } from 'vue'
 
 const props = defineProps({
-  citations: {
-    type: Array,
-    default: () => []
-  }
+  demoData: { type: Object, required: true }
 })
 
 const pageSize = 5
 const currentPage = ref(1)
 const activeNotificationId = ref(null)
 
-const sampleCitations = [
-  { id: 1, date: '2026-10-02', time: '09:00', course: '4°', subject: 'Programación', teacher: 'Juan Pérez', students: ['María Gómez', 'Lucas Díaz'], reason: 'Recuperación de contenido', status: 'Pendiente', notification: 'Email' },
-  { id: 2, date: '2026-10-01', time: '10:30', course: '3°', subject: 'Matemática', teacher: 'Ana Torres', students: ['Sofía López'], reason: 'Seguimiento de trabajos', status: 'Realizada', notification: 'WhatsApp' },
-  { id: 3, date: '2026-09-30', time: '11:00', course: '4°', subject: 'Programación', teacher: 'Juan Pérez', students: ['Lucas Díaz', 'Tomás Ruiz', 'Malena Sosa'], reason: 'Recuperación de contenido', status: 'Pendiente', notification: 'Ambos' },
-  { id: 4, date: '2026-09-29', time: '08:15', course: '2°', subject: 'Lengua', teacher: 'Carla Méndez', students: ['Bruno Acosta'], reason: 'Inasistencias reiteradas', status: 'Realizada', notification: 'Email' },
-  { id: 5, date: '2026-09-28', time: '13:00', course: '5°', subject: 'Física', teacher: 'Diego Romero', students: ['Valentina Cruz', 'Julián Paz'], reason: 'Evaluación pendiente', status: 'Anulada', notification: 'WhatsApp' },
-  { id: 6, date: '2026-09-25', time: '09:45', course: '4°', subject: 'Programación', teacher: 'Juan Pérez', students: ['María Gómez'], reason: 'Revisión de carpeta', status: 'Realizada', notification: 'Ambos' },
-  { id: 7, date: '2026-09-24', time: '10:00', course: '1°', subject: 'Historia', teacher: 'Ana Torres', students: ['Nicolás Vera', 'Emma Gil'], reason: 'Acompañamiento académico', status: 'Pendiente', notification: 'Email' },
-  { id: 8, date: '2026-09-23', time: '12:15', course: '3°', subject: 'Matemática', teacher: 'Ana Torres', students: ['Sofía López', 'Mateo Díaz'], reason: 'Seguimiento de trabajos', status: 'Realizada', notification: 'WhatsApp' },
-  { id: 9, date: '2026-09-22', time: '08:30', course: '2°', subject: 'Lengua', teacher: 'Carla Méndez', students: ['Bruno Acosta', 'Lola Ríos', 'Pedro Luna'], reason: 'Recuperación de contenido', status: 'Pendiente', notification: 'Ambos' },
-  { id: 10, date: '2026-09-21', time: '11:30', course: '5°', subject: 'Física', teacher: 'Diego Romero', students: ['Valentina Cruz'], reason: 'Consulta por evaluación', status: 'Realizada', notification: 'Email' },
-  { id: 11, date: '2026-09-18', time: '09:15', course: '6°', subject: 'Historia', teacher: 'Ana Torres', students: ['Emma Gil'], reason: 'Acompañamiento académico', status: 'Anulada', notification: 'WhatsApp' },
-  { id: 12, date: '2026-09-17', time: '12:00', course: '4°', subject: 'Programación', teacher: 'Juan Pérez', students: ['Tomás Ruiz', 'Malena Sosa'], reason: 'Entrega de proyecto', status: 'Pendiente', notification: 'Ambos' }
-]
-const citations = computed(() => [...props.citations, ...sampleCitations])
+const citations = computed(() => props.demoData.citations)
 
 const filters = reactive({
   date: 'all',
@@ -224,14 +207,14 @@ const filters = reactive({
   status: 'all'
 })
 
-const filterOptions = {
+const filterOptions = computed(() => ({
   dates: uniqueValues('date'),
   courses: uniqueValues('course'),
   subjects: uniqueValues('subject'),
   teachers: uniqueValues('teacher'),
   students: uniqueValues('students'),
   statuses: uniqueValues('status')
-}
+}))
 
 const filteredCitations = computed(() => citations.value.filter((citation) => {
   return (filters.date === 'all' || citation.date === filters.date)

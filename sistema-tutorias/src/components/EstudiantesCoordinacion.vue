@@ -8,8 +8,8 @@
           <p>Consultá y administrá la información de los estudiantes.</p>
         </div>
         <div class="account">
-          <button class="bell">♧</button><span class="avatar">AG</span
-          ><span><b>Ana Gomez</b><small>Coordinadora</small></span>
+          <span class="avatar">{{ initials(session.name || 'Demo') }}</span
+          ><span><b>{{ session.name || 'Cuenta de demostración' }}</b><small>Coordinación</small></span>
         </div>
       </header>
       <section class="students-card">
@@ -66,6 +66,9 @@
             →
           </button>
         </div>
+        <p v-if="filteredStudents.length === 0" class="message">
+          No hay estudiantes que coincidan con esos filtros.
+        </p>
         <p v-if="message" class="message">{{ message }}</p>
       </section>
     </main>
@@ -74,43 +77,19 @@
 
 <script setup>
 import { computed, ref } from "vue";
+const props = defineProps({
+  demoData: { type: Object, required: true },
+  session: { type: Object, default: () => ({}) }
+})
+const session = computed(() => props.session)
 const search = ref("");
 const course = ref("Todos");
 const message = ref("");
-const students = [
-  {
-    id: 1,
-    name: "Juan Perez",
-    course: "2°",
-    status: "Activo",
-    statusClass: "active-status",
-  },
-  {
-    id: 2,
-    name: "Maria Gomez",
-    course: "3°",
-    status: "Activo",
-    statusClass: "active-status",
-  },
-  {
-    id: 3,
-    name: "Lautaro Diaz",
-    course: "4°",
-    status: "En seguimiento",
-    statusClass: "follow-status",
-  },
-  {
-    id: 4,
-    name: "Camila Ruiz",
-    course: "5°",
-    status: "Activo",
-    statusClass: "active-status",
-  },
-];
+const students = computed(() => props.demoData.students);
 const filteredStudents = computed(() =>
-  students.filter(
+  students.value.filter(
     (student) =>
-      (course.value === "Todos" || student.course.startsWith(course.value)) &&
+      (course.value === "Todos" || String(student.year) === course.value) &&
       student.name.toLowerCase().includes(search.value.toLowerCase()),
   ),
 );

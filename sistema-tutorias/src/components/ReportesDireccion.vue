@@ -5,11 +5,11 @@
         <div>
           <span class="eyebrow">Análisis institucional</span>
           <h1>Reportes</h1>
-          <p>Seleccioná el informe que querés consultar.</p>
+          <p>Consultá resúmenes de los datos sintéticos.</p>
         </div>
         <div class="account">
-          <button class="bell">♧</button><span class="avatar">AG</span
-          ><span><b>Ana Gomez</b><small>Directora</small></span>
+          <button class="bell">♧</button><span class="avatar">{{ initials(session.name || 'Demo') }}</span
+          ><span><b>{{ session.name || 'Cuenta de demostración' }}</b><small>Dirección</small></span>
         </div>
       </header>
       <section class="report-card">
@@ -40,7 +40,7 @@
           </button>
         </div>
         <button class="generate" type="button" @click="generate">
-          Generar reporte <span>→</span>
+          Consultar resumen <span>→</span>
         </button>
         <p v-if="message" class="message">{{ message }}</p>
       </section>
@@ -50,6 +50,11 @@
 
 <script setup>
 import { ref } from "vue";
+const props = defineProps({
+  demoData: { type: Object, required: true },
+  session: { type: Object, default: () => ({}) }
+});
+const session = props.session;
 const selected = ref("attendance");
 const message = ref("");
 const reports = [
@@ -84,13 +89,26 @@ const reports = [
   {
     id: "platform",
     title: "Uso de la plataforma",
-    description: "Conocé cómo se utiliza el sistema",
+    description: "No hay métricas de uso en esta demostración",
     icon: "◌",
     color: "pink",
   },
 ];
 function generate() {
-  message.value = "Reporte seleccionado listo para generar.";
+  if (selected.value === "platform") {
+    message.value = "No hay registros de uso de la plataforma en el conjunto de prueba.";
+    return;
+  }
+  const counts = {
+    attendance: props.demoData.attendance.length,
+    sessions: props.demoData.tutorings.filter((item) => item.status === "Realizada").length,
+    observations: props.demoData.observations.length,
+    academic: props.demoData.students.filter((item) => item.status === "En seguimiento").length
+  };
+  message.value = `${counts[selected.value]} registros disponibles en el resumen de solo lectura.`;
+}
+function initials(name) {
+  return name.split(' ').map((part) => part[0]).slice(0, 2).join('').toLocaleUpperCase('es');
 }
 </script>
 

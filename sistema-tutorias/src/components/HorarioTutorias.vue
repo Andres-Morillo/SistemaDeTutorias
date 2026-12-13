@@ -6,10 +6,10 @@
           <span class="eyebrow">Organización semanal</span>
           <h1>Horarios de tutorías</h1>
           <p>
-            Consultá y administrá los horarios disponibles para tus estudiantes.
+            Consultá los horarios disponibles para los seis años.
           </p>
         </div>
-        <button class="bell" type="button" aria-label="Actualizar horarios" :disabled="isLoading" @click="loadSchedules">
+        <button class="bell" type="button" aria-label="Actualizar horarios" :disabled="isLoading" @click="emit('refresh-data')">
           ↻
         </button>
       </header>
@@ -42,9 +42,9 @@
         <div class="card-heading">
           <div>
             <span class="section-label">Agenda docente</span>
-            <h2>Mis horarios</h2>
+            <h2>Horarios por curso</h2>
           </div>
-          <span class="section-label">Datos sincronizados con Supabase</span>
+          <span class="section-label">Vista de solo lectura</span>
         </div>
         <div class="toolbar">
           <label
@@ -96,7 +96,7 @@
               </tr>
               <tr v-if="!isLoading && !errorMessage && !filteredSchedules.length">
                 <td colspan="4" class="empty">
-                  {{ schedules.length ? 'No encontramos tutorías con esos filtros.' : 'Todavía no hay tutorías. Agregá una desde Supabase Studio.' }}
+                  {{ schedules.length ? 'No encontramos tutorías con esos filtros.' : 'Todavía no hay horarios para mostrar.' }}
                 </td>
               </tr>
             </tbody>
@@ -113,64 +113,30 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
-import { supabase, supabaseConfigured } from '../lib/supabase'
+import { computed, ref } from 'vue'
 
+const props = defineProps({
+  demoData: { type: Object, required: true },
+  dataLoading: { type: Boolean, default: false },
+  dataError: { type: String, default: '' }
+})
+const emit = defineEmits(['refresh-data'])
 const search = ref('')
 const day = ref('Todos')
-const schedules = ref([])
-const isLoading = ref(false)
-const errorMessage = ref('')
+const schedules = computed(() => props.demoData.schedules)
+const isLoading = computed(() => props.dataLoading)
+const errorMessage = computed(() => props.dataError)
 const firstSchedule = computed(() => schedules.value[0])
 const subjectCount = computed(() => new Set(schedules.value.map((item) => item.subject)).size)
 const filteredSchedules = computed(() =>
   schedules.value.filter(
     (item) =>
-      (day.value === "Todos" || item.day === day.value) &&
+      (day.value === 'Todos' || item.day === day.value) &&
       `${item.subject} ${item.course}`
         .toLowerCase()
         .includes(search.value.toLowerCase()),
   ),
-);
-onMounted(loadSchedules)
-
-async function loadSchedules() {
-  if (!supabaseConfigured || !supabase) {
-    errorMessage.value = 'Falta configurar la URL y la clave publicable de Supabase en .env.local.'
-    return
-  }
-
-  isLoading.value = true
-  errorMessage.value = ''
-
-  try {
-    const { data, error } = await supabase
-      .from('tutorias')
-      .select('id, materia, curso, dia, horario')
-      .order('id')
-
-    if (error) {
-      console.error('No se pudieron cargar las tutorías desde Supabase.', error)
-      errorMessage.value = `No se pudieron cargar las tutorías: ${error.message}`
-      schedules.value = []
-      return
-    }
-
-    schedules.value = data.map((item) => ({
-      id: item.id,
-      subject: item.materia,
-      course: item.curso,
-      day: item.dia,
-      time: item.horario
-    }))
-  } catch (error) {
-    console.error('No se pudo conectar con Supabase para cargar las tutorías.', error)
-    errorMessage.value = 'No se pudo conectar con Supabase. Revisá tu conexión e intentá actualizar.'
-    schedules.value = []
-  } finally {
-    isLoading.value = false
-  }
-}
+)
 
 function resetFilters() {
   search.value = ''

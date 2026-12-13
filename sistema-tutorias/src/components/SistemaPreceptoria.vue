@@ -5,7 +5,7 @@
         <div>
           <span class="eyebrow">Seguimiento de tutorías</span>
           <h1>Asistencia</h1>
-          <p>Registrá la asistencia de tus estudiantes.</p>
+          <p>Consultá el registro de asistencia de la muestra.</p>
         </div>
         <button class="bell">♧<b>3</b></button>
       </header>
@@ -15,18 +15,13 @@
             <span class="section-label">Registro diario</span>
             <h2>Control de asistencia</h2>
           </div>
-          <span class="status">Clase de hoy</span>
+          <span class="status">Solo lectura</span>
         </div>
         <div class="filters">
           <label>Fecha<input v-model="date" type="date" /></label
           ><label
             >Curso<select v-model="course">
-              <option>1</option>
-              <option>2</option>
-              <option>3</option>
-              <option>4</option>
-              <option>5</option>
-              <option>6</option>
+              <option v-for="item in demoData.courses" :key="item.id" :value="String(item.year)">{{ item.name }}</option>
             </select></label
           >
         </div>
@@ -38,28 +33,9 @@
             ><span class="avatar">{{ initials(student.name) }}</span
             >{{ student.name }}</span
           >
-          <div class="state-buttons">
-            <button
-              :class="{ selected: student.status === 'Presente' }"
-              type="button"
-              @click="student.status = 'Presente'"
-            >
-              Presente</button
-            ><button
-              :class="{ absent: student.status === 'Ausente' }"
-              type="button"
-              @click="student.status = 'Ausente'"
-            >
-              Ausente</button
-            ><button
-              :class="{ pending: student.status === 'Pendiente' }"
-              type="button"
-              @click="student.status = 'Pendiente'"
-            >
-              Pendiente
-            </button>
-          </div>
+          <span class="attendance-state" :class="student.status.toLocaleLowerCase('es')">{{ student.status }}</span>
         </div>
+        <p v-if="students.length === 0" class="empty-state">No hay asistencias para ese curso y fecha.</p>
         <div class="summary">
           <span
             ><b>{{ presentCount }}</b> presentes</span
@@ -69,61 +45,38 @@
             ><b>{{ pendingCount }}</b> pendientes</span
           >
         </div>
-        <button class="save" type="button" @click="saveAttendance">
-          Guardar asistencia <span>→</span>
-        </button>
-        <p v-if="message" class="message" role="status">{{ message }}</p>
+        <p class="message" role="note">Los cambios de asistencia están deshabilitados en esta vista de demostración.</p>
       </section>
     </main>
   </div>
 </template>
 
 <script setup>
-import { computed, reactive, ref, watch } from "vue";
-const date = ref("2026-10-16");
-const course = ref("2");
-const message = ref("");
-const sampleStudents = [
-  { id: 1, name: "Juan Perez", status: "Pendiente" },
-  { id: 2, name: "Marta Gomez", status: "Presente" },
-  { id: 3, name: "Leandro Diaz", status: "Ausente" },
-  { id: 4, name: "Camila Ruiz", status: "Presente" },
-];
-const students = reactive(sampleStudents.map((student) => ({ ...student })));
+import { computed, ref, watch } from "vue";
+
+const props = defineProps({
+  demoData: { type: Object, required: true }
+})
+const date = ref("");
+const course = ref("1");
+const attendance = computed(() => props.demoData.attendance)
+const students = computed(() => attendance.value
+  .filter((record) => record.date === date.value && String(record.year) === course.value)
+  .map((record) => ({ id: record.id, name: record.student, status: record.status })))
 const presentCount = computed(
-  () => students.filter((student) => student.status === "Presente").length,
+  () => students.value.filter((student) => student.status === "Presente").length,
 );
 const absentCount = computed(
-  () => students.filter((student) => student.status === "Ausente").length,
+  () => students.value.filter((student) => student.status === "Ausente").length,
 );
 const pendingCount = computed(
-  () => students.filter((student) => student.status === "Pendiente").length,
+  () => students.value.filter((student) => student.status === "Pendiente").length,
 );
-watch([date, course], loadAttendance, { immediate: true });
-function loadAttendance() {
-  const key = `tutoScript.attendance.${date.value}.${course.value}`;
-  try {
-    const stored = localStorage.getItem(key);
-    const records = stored ? JSON.parse(stored) : sampleStudents;
-    if (!Array.isArray(records)) throw new TypeError("El registro de asistencia no es válido.");
-    students.splice(0, students.length, ...records);
-    message.value = "";
-  } catch (error) {
-    console.error("No se pudo cargar la asistencia.", error);
-    students.splice(0, students.length, ...sampleStudents.map((student) => ({ ...student })));
-    message.value = "No se pudo cargar la asistencia guardada; se muestran datos de ejemplo.";
+watch(attendance, (records) => {
+  if (!records.some((record) => record.date === date.value)) {
+    date.value = records[0]?.date || "";
   }
-}
-function saveAttendance() {
-  const key = `tutoScript.attendance.${date.value}.${course.value}`;
-  try {
-    localStorage.setItem(key, JSON.stringify(students));
-    message.value = "Asistencia guardada en este navegador.";
-  } catch (error) {
-    console.error("No se pudo guardar la asistencia.", error);
-    message.value = "No se pudo guardar la asistencia. Revisá el almacenamiento del navegador.";
-  }
-}
+}, { immediate: true });
 const initials = (name) =>
   name
     .split(" ")
@@ -329,6 +282,31 @@ const initials = (name) =>
   align-items: center;
   padding: 15px 8px;
   border-bottom: 1px solid #e7e0d3;
+}
+.attendance-state {
+  justify-self: start;
+  padding: 7px 10px;
+  border: 1px solid #bfb7aa;
+  border-radius: 8px;
+  background: #faebc7;
+  color: #86651d;
+  font-size: 11px;
+  font-weight: 700;
+}
+.attendance-state.presente {
+  border-color: #46733c;
+  background: #e2eeda;
+  color: #46733c;
+}
+.attendance-state.ausente {
+  border-color: #a65b55;
+  background: #f6dddd;
+  color: #914d48;
+}
+.empty-state {
+  margin: 18px 0 0;
+  color: #6b6577;
+  font-size: 13px;
 }
 .student-name {
   display: flex;

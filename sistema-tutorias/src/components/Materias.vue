@@ -43,10 +43,10 @@
             </thead>
             <tbody>
               <tr v-for="subject in filteredSubjects" :key="subject.id">
-                <td class="subject-name">{{ subject.name }}</td>
+                <td class="subject-name">{{ subject.subject }}</td>
                 <td><span class="year-badge">{{ subject.year }}°</span></td>
                 <td>{{ subject.teacher }}</td>
-                <td class="schedule-cell">{{ subject.schedule }}</td>
+                <td class="schedule-cell">{{ subject.day }} · {{ subject.schedule }}</td>
               </tr>
               <tr v-if="filteredSubjects.length === 0">
                 <td class="empty-state" colspan="4">
@@ -64,25 +64,18 @@
 <script setup>
 import { computed, ref } from 'vue'
 
+const props = defineProps({
+  demoData: { type: Object, required: true }
+})
 const search = ref('')
-
-const subjects = [
-  { id: 1, name: 'Matemática', year: 1, teacher: 'Ana Torres', schedule: 'Lunes · 08:00 a 09:20' },
-  { id: 2, name: 'Lengua y Literatura', year: 1, teacher: 'Carla Méndez', schedule: 'Martes · 09:30 a 10:50' },
-  { id: 3, name: 'Historia', year: 2, teacher: 'Diego Romero', schedule: 'Miércoles · 10:00 a 11:20' },
-  { id: 4, name: 'Biología', year: 3, teacher: 'Lucía Fernández', schedule: 'Jueves · 08:00 a 09:20' },
-  { id: 5, name: 'Física', year: 4, teacher: 'Martín Acosta', schedule: 'Viernes · 11:00 a 12:20' },
-  { id: 6, name: 'Programación', year: 4, teacher: 'Juan Pérez', schedule: 'Lunes · 13:00 a 14:20' },
-  { id: 7, name: 'Química', year: 5, teacher: 'Sofía Benítez', schedule: 'Martes · 14:00 a 15:20' },
-  { id: 8, name: 'Economía', year: 6, teacher: 'Pablo Ríos', schedule: 'Jueves · 10:30 a 11:50' },
-]
+const subjects = computed(() => props.demoData.subjectAssignments)
 
 const filteredSubjects = computed(() => {
   const query = normalize(search.value.trim())
-  if (!query) return subjects
+  if (!query) return subjects.value
 
-  return subjects.filter((subject) =>
-    normalize(`${subject.name} ${subject.year} ${subject.teacher} ${subject.schedule}`).includes(query),
+  return subjects.value.filter((subject) =>
+    normalize(`${subject.subject} ${subject.year} ${subject.teacher} ${subject.day} ${subject.schedule}`).includes(query),
   )
 })
 

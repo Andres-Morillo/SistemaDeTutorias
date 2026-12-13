@@ -5,7 +5,7 @@
         <div>
           <span class="eyebrow">Tu espacio de trabajo</span>
           <h1 id="settings-title">Configuración</h1>
-          <p>Administrá tu cuenta y personalizá tu experiencia.</p>
+          <p>Consultá el estado de la cuenta en modo de solo lectura.</p>
         </div>
         <span class="heading-mark" aria-hidden="true">⚙</span>
       </header>
@@ -42,97 +42,71 @@
             :id="`${section.id}-panel`"
             class="settings-panel"
           >
-            <form
+            <div
               v-if="section.id === 'cuenta'"
               class="account-form"
-              @submit.prevent="saveAccount"
             >
               <label class="field">
                 <span>Nombre completo</span>
-                <input v-model.trim="account.name" type="text" autocomplete="name" required />
+                <input :value="account.name" type="text" autocomplete="name" readonly />
               </label>
               <label class="field">
                 <span>Correo electrónico</span>
-                <input v-model.trim="account.email" type="email" autocomplete="email" required />
+                <input :value="account.email" type="email" autocomplete="email" readonly />
               </label>
               <label class="field">
                 <span>Rol</span>
-                <input :value="account.role" type="text" disabled />
+                <input :value="account.role" type="text" readonly />
               </label>
-              <div class="panel-actions">
-                <p v-if="accountMessage" class="feedback" role="status">{{ accountMessage }}</p>
-                <button class="primary-button" type="submit">Guardar datos <span>→</span></button>
-              </div>
-            </form>
+              <p class="demo-note">Los datos de cuenta se consultan desde la sesión; no se pueden editar en esta demostración.</p>
+            </div>
 
-            <form
+            <div
               v-else-if="section.id === 'contrasena'"
-              class="account-form"
-              @submit.prevent="changePassword"
+              class="panel-content"
             >
               <p class="demo-note">
-                <strong>Modo de prueba:</strong> esta aplicación no cuenta con un servicio de
-                autenticación para cambiar la contraseña. El formulario valida los campos, pero no
-                modifica credenciales.
+                La administración de credenciales está deshabilitada en el modo de solo lectura.
               </p>
-              <label class="field full">
-                <span>Contraseña actual</span>
-                <input v-model="password.current" type="password" autocomplete="current-password" required />
-              </label>
-              <label class="field">
-                <span>Nueva contraseña</span>
-                <input v-model="password.next" type="password" autocomplete="new-password" minlength="8" required />
-              </label>
-              <label class="field">
-                <span>Confirmar nueva contraseña</span>
-                <input v-model="password.confirmation" type="password" autocomplete="new-password" minlength="8" required />
-              </label>
-              <div class="panel-actions">
-                <p v-if="passwordMessage" class="feedback" role="status">{{ passwordMessage }}</p>
-                <button class="primary-button" type="submit">Validar cambio <span>→</span></button>
-              </div>
-            </form>
+            </div>
 
             <div v-else-if="section.id === 'notificaciones'" class="panel-content">
               <label class="toggle-row">
                 <span><strong>Notificaciones por correo</strong><small>Recibí avisos en {{ account.email || 'tu correo' }}.</small></span>
-                <input v-model="notifications.email" type="checkbox" @change="saveNotifications" />
+                <input :checked="notifications.email" type="checkbox" disabled />
               </label>
               <label class="toggle-row">
                 <span><strong>Recordatorios de tutorías</strong><small>Un aviso antes de tus próximas tutorías.</small></span>
-                <input v-model="notifications.reminders" type="checkbox" @change="saveNotifications" />
+                <input :checked="notifications.reminders" type="checkbox" disabled />
               </label>
               <label class="field">
                 <span>Horario para recibir avisos</span>
-                <select v-model="notifications.deliveryTime" @change="saveNotifications">
+                <select :value="notifications.deliveryTime" disabled>
                   <option value="anytime">A cualquier hora</option>
                   <option value="morning">Por la mañana (08:00–12:00)</option>
                   <option value="afternoon">Por la tarde (12:00–18:00)</option>
                 </select>
               </label>
               <p class="demo-note">
-                Estas opciones se guardan en este navegador; el envío de notificaciones aún no está
-                conectado a un servicio.
+                Estas opciones son ilustrativas; el envío de notificaciones no está conectado.
               </p>
-              <p class="feedback" role="status">{{ notificationMessage }}</p>
+              <p class="demo-note">Estas preferencias son ilustrativas y no se guardan.</p>
             </div>
 
             <div v-else-if="section.id === 'preferencias'" class="panel-content">
               <label class="field preference-field">
                 <span>Idioma de la interfaz</span>
-                <select v-model="preferences.language" @change="savePreferences">
+                <select :value="preferences.language" disabled>
                   <option value="es-AR">Español (Argentina)</option>
                   <option value="es">Español</option>
                 </select>
               </label>
               <label class="toggle-row">
                 <span><strong>Confirmar antes de cerrar sesión</strong><small>Mostrar un aviso antes de salir de tu cuenta.</small></span>
-                <input v-model="preferences.confirmLogout" type="checkbox" @change="savePreferences" />
+                <input :checked="preferences.confirmLogout" type="checkbox" disabled />
               </label>
-              <p v-if="preferencesMessage" class="feedback" role="status">{{ preferencesMessage }}</p>
               <p class="demo-note">
-                Estas preferencias se guardan en este navegador. La interfaz actualmente está
-                disponible solo en español.
+                Estas opciones son ilustrativas; no se guardan en este navegador.
               </p>
             </div>
 
@@ -157,7 +131,7 @@
 </template>
 
 <script setup>
-import { reactive, ref } from 'vue'
+import { ref } from 'vue'
 
 const props = defineProps({
   session: {
@@ -166,97 +140,37 @@ const props = defineProps({
   }
 })
 
-const emit = defineEmits(['save-profile', 'logout'])
-
+const emit = defineEmits(['logout'])
 const openSection = ref('cuenta')
-const account = reactive({
+const account = {
   name: props.session.name || '',
   email: props.session.email || '',
   role: props.session.role || 'docente'
-})
-const accountMessage = ref('')
-const password = reactive({ current: '', next: '', confirmation: '' })
-const passwordMessage = ref('')
-const notificationMessage = ref('')
-const preferencesMessage = ref('')
+}
 
 const sections = [
-  { id: 'cuenta', title: 'Datos de la cuenta', subtitle: 'Editá tu información personal', icon: '♙', color: 'green' },
-  { id: 'contrasena', title: 'Cambiar contraseña', subtitle: 'Actualizá tu contraseña de acceso', icon: '⚿', color: 'yellow' },
-  { id: 'notificaciones', title: 'Notificaciones', subtitle: 'Personalizá cómo y cuándo recibir notificaciones', icon: '♧', color: 'blue' },
+  { id: 'cuenta', title: 'Datos de la cuenta', subtitle: 'Consultar información de sesión', icon: '♙', color: 'green' },
+  { id: 'contrasena', title: 'Credenciales', subtitle: 'Administración deshabilitada', icon: '⚿', color: 'yellow' },
+  { id: 'notificaciones', title: 'Notificaciones', subtitle: 'Preferencias ilustrativas', icon: '♧', color: 'blue' },
   { id: 'preferencias', title: 'Preferencias', description: 'Elegí cómo querés usar la aplicación', icon: '☷', color: 'purple' },
   { id: 'seguridad', title: 'Seguridad', description: 'Revisá el estado de tu sesión', icon: '◇', color: 'pink' }
 ]
 
-const notifications = reactive(loadSettings('tutoScript.notifications', {
+const notifications = {
   email: true,
   reminders: true,
   deliveryTime: 'anytime'
-}))
-const preferences = reactive(loadSettings('tutoScript.preferences', {
+}
+const preferences = {
   language: 'es-AR',
   confirmLogout: true
-}))
-
-function loadSettings(key, defaults) {
-  try {
-    const saved = localStorage.getItem(key)
-    return saved ? { ...defaults, ...JSON.parse(saved) } : defaults
-  } catch (error) {
-    console.error(`No se pudieron cargar las preferencias (${key}).`, error)
-    return defaults
-  }
 }
 
 function toggleSection(id) {
   openSection.value = openSection.value === id ? '' : id
 }
 
-function saveAccount() {
-  emit('save-profile', { name: account.name, email: account.email })
-  accountMessage.value = 'Datos de la cuenta guardados.'
-}
-
-function changePassword() {
-  passwordMessage.value = ''
-  if (password.next !== password.confirmation) {
-    passwordMessage.value = 'La nueva contraseña y la confirmación no coinciden.'
-    return
-  }
-  if (password.next.length < 8) {
-    passwordMessage.value = 'La nueva contraseña debe tener al menos 8 caracteres.'
-    return
-  }
-  passwordMessage.value = 'Validación de prueba completada. No se modificaron credenciales.'
-  password.current = ''
-  password.next = ''
-  password.confirmation = ''
-}
-
-function saveNotifications() {
-  try {
-    localStorage.setItem('tutoScript.notifications', JSON.stringify(notifications))
-    notificationMessage.value = 'Preferencias de notificaciones guardadas en este navegador.'
-  } catch (error) {
-    console.error('No se pudieron guardar las preferencias de notificaciones.', error)
-    notificationMessage.value = 'No se pudieron guardar las preferencias. Revisá el almacenamiento del navegador.'
-  }
-}
-
-function savePreferences() {
-  try {
-    localStorage.setItem('tutoScript.preferences', JSON.stringify(preferences))
-    preferencesMessage.value = 'Preferencias guardadas en este navegador.'
-  } catch (error) {
-    console.error('No se pudieron guardar las preferencias de la cuenta.', error)
-    preferencesMessage.value = 'No se pudieron guardar las preferencias. Revisá el almacenamiento del navegador.'
-  }
-}
-
 function requestLogout() {
-  if (preferences.confirmLogout && !window.confirm('¿Querés cerrar la sesión en este dispositivo?')) {
-    return
-  }
   emit('logout')
 }
 </script>

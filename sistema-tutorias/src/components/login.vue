@@ -296,64 +296,12 @@ function openRecovery() {
   recoveryMessage.value = ''
 }
 
-async function sendRecovery() {
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recoveryEmail.value)) {
-    recoveryMessage.value = 'Ingresá un correo válido para continuar.'
-    return
-  }
-
-  if (!supabaseConfigured || !supabase) {
-    recoveryMessage.value = 'Falta configurar Supabase para recuperar la contraseña.'
-    return
-  }
-
-  recoveryMessage.value = ''
-  try {
-    const { error } = await supabase.auth.resetPasswordForEmail(recoveryEmail.value, {
-      redirectTo: window.location.origin
-    })
-    if (error) {
-      recoveryMessage.value = `No se pudo enviar el correo: ${error.message}`
-      return
-    }
-
-    recoveryMessage.value = `Enviamos un enlace de recuperación a ${recoveryEmail.value}.`
-    recoveryStep.value = 'sent-link'
-  } catch (error) {
-    console.error('No se pudo conectar con Supabase para recuperar la contraseña.', error)
-    recoveryMessage.value = 'No se pudo conectar con Supabase. Revisá tu conexión e intentá de nuevo.'
-  }
+function sendRecovery() {
+  recoveryMessage.value = 'La recuperación de credenciales está deshabilitada en el modo de solo lectura. Contactá al administrador de la demostración.'
 }
 
-async function resetPassword() {
-  if (newPassword.value.length < 8) {
-    recoveryMessage.value = 'La contraseña debe tener al menos 8 caracteres.'
-    return
-  }
-  if (newPassword.value !== confirmNewPassword.value) {
-    recoveryMessage.value = 'Las contraseñas no coinciden.'
-    return
-  }
-
-  if (!supabase) {
-    recoveryMessage.value = 'Falta configurar Supabase para cambiar la contraseña.'
-    return
-  }
-
-  try {
-    const { error } = await supabase.auth.updateUser({ password: newPassword.value })
-    if (error) {
-      recoveryMessage.value = `No se pudo cambiar la contraseña: ${error.message}`
-      return
-    }
-
-    recoveryMessage.value = ''
-    recoveryStep.value = 'complete'
-    window.history.replaceState({}, document.title, window.location.pathname)
-  } catch (error) {
-    console.error('No se pudo conectar con Supabase para cambiar la contraseña.', error)
-    recoveryMessage.value = 'No se pudo conectar con Supabase. Revisá tu conexión e intentá de nuevo.'
-  }
+function resetPassword() {
+  recoveryMessage.value = 'El cambio de contraseña está deshabilitado en el modo de solo lectura. Contactá al administrador de la demostración.'
 }
 
 function closeRecovery() {

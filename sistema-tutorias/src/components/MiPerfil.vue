@@ -5,7 +5,7 @@
         <div>
           <span class="eyebrow">Configuración de cuenta</span>
           <h1>Mi perfil</h1>
-          <p>Administrá tu información personal y tus datos como docente.</p>
+          <p>Consultá los datos de la cuenta y la oferta académica de muestra.</p>
         </div>
         <button class="bell" type="button" aria-label="Notificaciones">
           ♧<b>3</b>
@@ -16,82 +16,58 @@
         <div class="profile-heading">
           <div>
             <span class="section-label">Información personal</span>
-            <h2>Datos del docente</h2>
+            <h2>Datos de la cuenta</h2>
           </div>
           <span class="status">Perfil activo</span>
         </div>
         <div class="profile-layout">
           <div class="photo-column">
-            <div class="photo-frame">
-              <img
-                v-if="photoUrl"
-                :src="photoUrl"
-                :alt="`Foto de perfil de ${form.name}`"
-              /><span v-else class="photo-placeholder">{{ initials }}</span>
-            </div>
-            <label class="upload-button" for="photo-upload"
-              >＋ Cambiar foto</label
-            >
-            <input
-              id="photo-upload"
-              class="hidden-input"
-              type="file"
-              accept="image/png,image/jpeg,image/webp"
-              @change="handlePhotoChange"
-            />
-            <small class="hint">JPG, PNG o WEBP · máximo 2 MB</small>
+            <div class="photo-frame"><span class="photo-placeholder">{{ initials }}</span></div>
+            <small class="hint">Perfil de demostración · solo lectura</small>
           </div>
-          <form class="form" @submit.prevent="saveProfile">
+          <div class="form">
             <div class="field">
               <label for="name">Nombre completo</label
-              ><input id="name" v-model="form.name" type="text" />
+              ><input id="name" :value="form.name" type="text" readonly />
             </div>
             <div class="field">
               <label for="email">Correo electrónico</label
-              ><input id="email" v-model="form.email" type="email" />
+              ><input id="email" :value="form.email" type="email" readonly />
             </div>
             <div class="field">
               <label for="phone">Teléfono</label
-              ><input id="phone" v-model="form.phone" type="tel" />
+              ><input id="phone" :value="form.phone" type="text" readonly />
             </div>
             <div class="field">
               <label for="role">Rol</label
-              ><input id="role" v-model="form.role" type="text" disabled />
+              ><input id="role" :value="form.role" type="text" readonly />
             </div>
             <div class="field full">
               <label for="school">Institución</label
-              ><input id="school" v-model="form.school" type="text" />
+              ><input id="school" :value="form.school" type="text" readonly />
             </div>
             <div class="field full">
               <label for="address">Ubicación</label
-              ><input id="address" v-model="form.address" type="text" />
+              ><input id="address" :value="form.address" type="text" readonly />
             </div>
-            <div class="actions">
-              <span v-if="message" class="message">{{ message }}</span
-              ><button class="save" type="submit">
-                Guardar cambios <span>→</span>
-              </button>
-            </div>
-          </form>
+          </div>
         </div>
+        <p v-if="message" class="message">{{ message }}</p>
       </section>
 
       <section class="courses-card">
         <div class="profile-heading">
           <div>
             <span class="section-label">Información académica</span>
-            <h2>Cursos a cargo</h2>
+            <h2>Oferta académica de muestra</h2>
           </div>
-          <button class="add" type="button">＋ Agregar curso</button>
         </div>
         <div class="course-list">
-          <span class="course green-bg">4° A <small>Matemática</small></span
-          ><span class="course purple-bg"
-            >5° B <small>Programación y robótica</small></span
-          ><span class="course yellow-bg"
-            >6° A <small>Proyecto final</small></span
-          >
+          <span v-for="item in sampleAssignments" :key="item.id" class="course green-bg">
+            {{ item.year }}° · {{ item.subject }} <small>{{ item.teacher }} · {{ item.day }}</small>
+          </span>
         </div>
+        <p v-if="sampleAssignments.length === 0" class="message">No hay asignaciones académicas para mostrar.</p>
       </section>
       <footer class="landscape"><div></div></footer>
     </main>
@@ -99,26 +75,25 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, reactive, ref, watch } from "vue";
+import { computed, reactive } from "vue";
 
 const props = defineProps({
   session: {
     type: Object,
     default: () => ({}),
   },
+  demoData: { type: Object, required: true }
 });
-const emit = defineEmits(["save-profile"]);
 
-const photoUrl = ref("");
-const message = ref("");
 const form = reactive({
-  name: props.session.name || "Juan Perez",
-  email: props.session.email || "j.perez@escuelasproa.edu.ar",
-  phone: "03548 123456",
-  role: props.session.role || "Docente",
-  school: "Escuela PROA",
-  address: "La Falda, Córdoba",
+  name: props.session.name || "Cuenta de demostración",
+  email: props.session.email || "Sin correo disponible",
+  phone: "No disponible en la muestra",
+  role: props.session.role || "docente",
+  school: "Institución de demostración",
+  address: "Sin ubicación cargada",
 });
+const sampleAssignments = computed(() => props.demoData.subjectAssignments.slice(0, 3))
 const initials = computed(() =>
   form.name
     .split(" ")
@@ -128,38 +103,6 @@ const initials = computed(() =>
     .slice(0, 2)
     .toUpperCase(),
 );
-
-watch(
-  () => props.session,
-  (session) => {
-    Object.assign(form, {
-      name: session.name || form.name,
-      email: session.email || form.email,
-      role: session.role || form.role,
-    });
-  },
-);
-
-function handlePhotoChange(event) {
-  const file = event.target.files?.[0];
-  if (!file) return;
-  if (file.size > 2 * 1024 * 1024) {
-    message.value = "La imagen no puede superar los 2 MB.";
-    return;
-  }
-  if (photoUrl.value) URL.revokeObjectURL(photoUrl.value);
-  photoUrl.value = URL.createObjectURL(file);
-  message.value = "Foto lista para guardar.";
-}
-
-function saveProfile() {
-  emit("save-profile", { ...form });
-  message.value = "Cambios guardados correctamente.";
-}
-
-onBeforeUnmount(() => {
-  if (photoUrl.value) URL.revokeObjectURL(photoUrl.value);
-});
 </script>
 
 <style scoped>

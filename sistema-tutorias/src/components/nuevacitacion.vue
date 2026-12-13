@@ -10,7 +10,8 @@
         <span class="heading-mark" aria-hidden="true">＋</span>
       </header>
 
-      <form class="citation-form" @submit.prevent="submitCitation">
+      <div class="citation-form">
+        <fieldset disabled class="read-only-fields">
         <section class="form-section summary-section" aria-labelledby="summary-title">
           <h2 id="summary-title">Datos del curso</h2>
           <table class="summary-table">
@@ -30,7 +31,7 @@
               <label for="appointment-date">Día</label>
               <input
                 id="appointment-date"
-                v-model="form.date"
+                :value="preview.date || '2026-12-14'"
                 type="date"
                 required
               />
@@ -43,7 +44,7 @@
               <label for="appointment-time">Horario</label>
               <input
                 id="appointment-time"
-                v-model="form.time"
+                :value="preview.time || '09:00'"
                 type="time"
                 required
               />
@@ -51,7 +52,7 @@
 
             <div class="field field--full">
               <label for="appointment-place">Lugar</label>
-              <select id="appointment-place" v-model="form.place" required>
+              <select id="appointment-place" :value="preview.place || 'Aula 1'" required>
                 <option disabled value="">Seleccioná un lugar</option>
                 <option v-for="place in places" :key="place" :value="place">
                   {{ place }}
@@ -68,17 +69,17 @@
           <div class="fields-grid">
             <div class="field field--full">
               <label for="reason">Motivo de citación</label>
-              <input id="reason" v-model="form.reason" type="text" required />
+              <input id="reason" :value="`Apoyo en ${preview.subject || 'Matemática'}`" type="text" required />
             </div>
 
             <div class="field field--full">
               <label for="content">Contenido y trabajos</label>
-              <textarea id="content" v-model="form.content" rows="3" required></textarea>
+              <textarea id="content" :value="`Actividad de repaso de ${preview.subject || 'Matemática'}.`" rows="3" required></textarea>
             </div>
 
             <div class="field field--full">
               <label for="observations">Observaciones</label>
-              <textarea id="observations" v-model="form.observations" rows="3"></textarea>
+              <textarea id="observations" value="Registro sintético para vista previa." rows="3"></textarea>
             </div>
 
             <fieldset class="field field--full notification-field">
@@ -88,13 +89,13 @@
                   v-for="option in notificationOptions"
                   :key="option.value"
                   class="notification-option"
-                  :class="{ 'is-selected': form.notification === option.value }"
+                  :class="{ 'is-selected': option.value === 'email' }"
                 >
                   <input
-                    v-model="form.notification"
                     type="radio"
                     name="notification"
                     :value="option.value"
+                    :checked="option.value === 'email'"
                     required
                   />
                   <span>{{ option.label }}</span>
@@ -103,52 +104,43 @@
             </fieldset>
           </div>
         </section>
+        </fieldset>
 
         <footer class="form-actions">
-          <button
-            class="action-button action-button--submit"
-            type="submit"
-          >
-            Guardar citación
-          </button>
-          <button
-            class="action-button action-button--draft"
-            type="button"
-            @click="emit('guardar-borrador', { ...form })"
-          >
-            Guardar borrador
-          </button>
-          <button
-            class="action-button action-button--void"
-            type="button"
-            @click="emit('anular-citacion', { ...form })"
-          >
-            Anular citación
-          </button>
+          <p class="read-only-note">Vista previa de solo lectura: no se crean citaciones.</p>
           <button
             class="action-button action-button--cancel"
             type="button"
             @click="emit('cancelar')"
           >
-            Cancelar
+            Volver
           </button>
         </footer>
-      </form>
+      </div>
     </div>
   </section>
 </template>
 
 <script setup>
-import { computed, reactive } from 'vue'
+import { computed } from 'vue'
 
-const emit = defineEmits(['guardar-borrador', 'guardar-citacion', 'anular-citacion', 'cancelar'])
+const props = defineProps({
+  demoData: { type: Object, required: true }
+})
+const emit = defineEmits(['cancelar'])
 
-const summary = [
-  { label: 'Curso', value: '4°' },
-  { label: 'Materia', value: 'Programación' },
-  { label: 'Docente', value: 'Juan Pérez' },
-  { label: 'Estud. Seleccionados', value: 'María Gómez, Lucas Díaz' }
-]
+const preview = computed(() => props.demoData.tutorings[0] || {})
+const previewStudents = computed(() => props.demoData.students
+  .filter((student) => student.year === Number(preview.value.course?.replace('°', '') || 1))
+  .slice(0, 2)
+  .map((student) => student.name)
+  .join(', '))
+const summary = computed(() => [
+  { label: 'Curso', value: preview.value.course || '1°' },
+  { label: 'Materia', value: preview.value.subject || 'Matemática' },
+  { label: 'Docente', value: preview.value.teacher || 'Docente de muestra' },
+  { label: 'Estud. Seleccionados', value: previewStudents.value || 'Estudiantes de muestra' }
+])
 
 const places = [
   'Aula 1',
@@ -167,20 +159,9 @@ const notificationOptions = [
   { label: 'Ambos', value: 'ambos' }
 ]
 
-const form = reactive({
-  date: '',
-  time: '',
-  place: '',
-  reason: 'Recuperación de contenido',
-  content: 'Programación y HTML',
-  observations: '3 + P y carpeta completa',
-  notification: ''
-})
-
 const formattedDate = computed(() => {
-  if (!form.date) return ''
-
-  const [year, month, day] = form.date.split('-').map(Number)
+  const dateValue = preview.value.date || '2026-12-14'
+  const [year, month, day] = dateValue.split('-').map(Number)
   const date = new Date(year, month - 1, day)
   const label = new Intl.DateTimeFormat('es-AR', {
     weekday: 'long',
@@ -190,10 +171,6 @@ const formattedDate = computed(() => {
 
   return label.charAt(0).toLocaleUpperCase('es-AR') + label.slice(1)
 })
-
-function submitCitation() {
-  emit('guardar-citacion', { ...form })
-}
 </script>
 
 <style scoped>
@@ -254,6 +231,19 @@ function submitCitation() {
 
 .citation-form {
   padding-top: 8px;
+}
+
+.read-only-fields {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.read-only-note {
+  margin: 0;
+  color: #6b6577;
+  font-size: 12px;
 }
 
 .form-section {

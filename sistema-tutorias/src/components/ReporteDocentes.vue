@@ -10,16 +10,33 @@
 
 <script setup>
 import { ref } from 'vue'
+const props = defineProps({
+  demoData: { type: Object, required: true }
+})
 const selected = ref('attendance')
-const from = ref('2026-10-01')
-const to = ref('2026-10-16')
+const from = ref('2026-11-01')
+const to = ref('2026-12-31')
 const message = ref('')
 const reports = [
   { id: 'attendance', title: 'Asistencia a tutorías', description: 'Consultá la asistencia de tus estudiantes', icon: '●', color: 'green' },
   { id: 'subject', title: 'Citación por materia', description: 'Revisá las citaciones organizadas', icon: '▤', color: 'purple' },
   { id: 'students', title: 'Estudiantes citados', description: 'Analizá el seguimiento individual', icon: '●', color: 'yellow' }
 ]
-function generate() { message.value = 'El reporte está listo para generarse.' }
+function generate() {
+  if (from.value > to.value) {
+    message.value = 'La fecha inicial debe ser anterior a la fecha final.'
+    return
+  }
+  const inRange = (date) => date >= from.value && date <= to.value
+  const citations = props.demoData.citations.filter((item) => inRange(item.date))
+  const attendance = props.demoData.attendance.filter((item) => inRange(item.date))
+  const count = selected.value === 'attendance'
+    ? attendance.length
+    : selected.value === 'subject'
+      ? citations.length
+      : new Set(citations.flatMap((item) => item.students)).size
+  message.value = `${count} registros disponibles para el período seleccionado (solo lectura).`
+}
 </script>
 
 <style scoped>
