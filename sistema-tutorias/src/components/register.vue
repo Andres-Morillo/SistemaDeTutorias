@@ -158,6 +158,7 @@
 
 <script setup>
 import { reactive, ref } from 'vue'
+import { supabase, supabaseConfigured } from '../lib/supabase'
 
 const emit = defineEmits(['cambiar-a-login', 'cuenta-creada'])
 
@@ -195,7 +196,7 @@ const features = [
   }
 ]
 
-function handleSubmit() {
+async function handleSubmit() {
   statusMessage.value = ''
 
   if (!form.username || !form.password || !form.role || !form.email || !form.confirmPassword) {
@@ -208,17 +209,43 @@ function handleSubmit() {
     return
   }
 
+  if (!supabaseConfigured || !supabase) {
+    statusMessage.value = 'Falta configurar Supabase. Completá .env.local y reiniciá la aplicación.'
+    return
+  }
+
   isSubmitting.value = true
 
-  window.setTimeout(() => {
-    isSubmitting.value = false
-    statusMessage.value = 'Cuenta de prueba creada. Iniciando sesión...'
-    emit('cuenta-creada', {
-      name: form.username,
-      email: form.email,
-      role: form.role
+  try {
+    const { data, error } = await supabase.auth.signUp({
+      email: form.email.trim(),
+      password: form.password,
+      options: {
+        data: {
+          full_name: form.username.trim(),
+          name: form.username.trim(),
+          role: form.role
+        }
+      }
     })
-  }, 500)
+
+    if (error) {
+      statusMessage.value = `No se pudo crear la cuenta: ${error.message}`
+      return
+    }
+
+    if (data.session && data.user) {
+      emit('cuenta-creada', data.user)
+      return
+    }
+
+    statusMessage.value = 'Cuenta creada. Confirmá tu correo electrónico y luego iniciá sesión.'
+  } catch (error) {
+    console.error('No se pudo conectar con Supabase para crear la cuenta.', error)
+    statusMessage.value = 'No se pudo conectar con Supabase. Revisá tu conexión e intentá de nuevo.'
+  } finally {
+    isSubmitting.value = false
+  }
 }
 
 </script>

@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import Login from './components/login.vue'
+import Register from './components/register.vue'
 import Sidebar from './components/sidebar.vue'
 import NuevaCitacion from './components/nuevacitacion.vue'
 import MisCitaciones from './components/miscitaciones.vue'
@@ -27,6 +28,7 @@ const session = ref(null)
 const demoData = ref(createEmptyDemoData())
 const isDataLoading = ref(false)
 const dataError = ref('')
+const isRegistering = ref(false)
 const currentSection = ref('inicio')
 const isWorkspaceVisible = ref(false)
 const sectionViews = {
@@ -122,6 +124,11 @@ function startSession(user) {
   }
 }
 
+function handleAccountCreated(user) {
+  isRegistering.value = false
+  startSession(user)
+}
+
 async function refreshDemoData() {
   const requestId = ++dataRequestId
   isDataLoading.value = true
@@ -169,7 +176,16 @@ async function logout() {
   <div class="app">
 
     <div v-show="!isWorkspaceVisible" class="auth-view">
-      <Login @iniciar-sesion="startSession" />
+      <Login
+        v-if="!isRegistering"
+        @iniciar-sesion="startSession"
+        @crear-cuenta="isRegistering = true"
+      />
+      <Register
+        v-else
+        @cambiar-a-login="isRegistering = false"
+        @cuenta-creada="handleAccountCreated"
+      />
     </div>
     <div v-if="isWorkspaceVisible" class="layout">
       <Sidebar

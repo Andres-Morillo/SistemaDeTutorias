@@ -118,7 +118,10 @@
             </p>
 
             <p class="register">
-              Las cuentas de prueba las crea el docente desde Supabase.
+              ¿No tenés cuenta?
+              <button type="button" @click="emit('crear-cuenta')">
+                Crear cuenta de prueba
+              </button>
             </p>
           </form>
         </template>
@@ -211,7 +214,7 @@
 import { reactive, ref } from 'vue'
 import { supabase, supabaseConfigured } from '../lib/supabase'
 
-const emit = defineEmits(['iniciar-sesion'])
+const emit = defineEmits(['iniciar-sesion', 'crear-cuenta'])
 
 const initialRecoveryParams = new URLSearchParams(window.location.search)
 const hasRecoveryParams = initialRecoveryParams.get('flujo') === 'recuperar'

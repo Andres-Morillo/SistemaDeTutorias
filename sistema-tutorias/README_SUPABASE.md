@@ -4,12 +4,14 @@
 
 La aplicación es una SPA de Vue 3 sin Vue Router. `App.vue` selecciona las vistas por perfil y carga el conjunto de demostración una vez por sesión autenticada. Las vistas consultan el mismo conjunto de datos; filtros, búsquedas, paginación y navegación solo cambian la interfaz.
 
-Todos los nombres y registros académicos incluidos por `setup.sql` son sintéticos. El script no crea cuentas, no contiene credenciales y conserva la tabla `public.tutorias` y sus filas existentes. Las tablas nuevas usan el prefijo `demo_` para no colisionar con tablas ajenas.
+Todos los nombres y registros académicos incluidos por `setup.sql` son sintéticos. El script no crea cuentas ni contiene credenciales. **Es un reinicio destructivo de la demo:** elimina las tablas `public.demo_*` listadas y `public.tutorias`, junto con sus filas, y las vuelve a crear. No usa `CASCADE`, no toca `auth.users` y no elimina otras tablas. Hacé una copia de seguridad antes de ejecutarlo; no lo uses en producción.
 
 ## Configuración
 
-1. En Supabase, abrí **SQL Editor**, pegá el contenido completo de `supabase/setup.sql` y ejecutalo. Podés volver a ejecutarlo: los catálogos y las muestras usan claves únicas para no duplicar filas. No elimina tablas, filas ni políticas ajenas.
-2. En `Authentication → Users`, conservá o creá una cuenta de prueba. El proyecto no crea usuarios desde el frontend. Para seleccionar las vistas visibles, definí `role` en los metadatos del usuario con uno de estos valores: `estudiante`, `docente`, `director`, `coordinador` o `preceptor`. Sin ese metadato, la aplicación usa `docente`. Cerrá e iniciá sesión después de cambiarlo.
+1. En Supabase, abrí **SQL Editor**, pegá el contenido completo de `supabase/setup.sql` y ejecutalo. Cada ejecución reemplaza los datos de las tablas de demostración y de `public.tutorias`. Si otra tabla depende de ellas, el `DROP` falla sin borrar esa dependencia; no agregues `CASCADE` para forzarlo.
+2. Las tablas `demo_docentes` y `demo_estudiantes` contienen los perfiles académicos sintéticos, pero no son cuentas para iniciar sesión. Creá una cuenta en **Crear cuenta de prueba** desde la pantalla de acceso, con un correo que puedas confirmar y una contraseña propia. La aplicación guarda el nombre y el rol elegido en los metadatos de la cuenta (`full_name` y `role`). Roles disponibles: `estudiante`, `docente`, `director`, `coordinador` y `preceptor`. Si Supabase requiere confirmación por correo, confirmá la cuenta antes de iniciar sesión. También podés crear cuentas desde `Authentication → Users`.
+
+   `setup.sql` no inserta usuarios en `auth.users` ni define contraseñas: Supabase Auth administra esas cuentas y sus credenciales. El registro solo crea la cuenta de acceso; no crea ni modifica estudiantes, cursos, tutorías u otros datos académicos. Los roles del formulario son para elegir qué vistas recorrer en esta demostración, no deben usarse como control de autorización en un sistema con datos reales.
 3. En `Authentication → URL Configuration`, usá `http://localhost:5173` como **Site URL** y agregá `http://localhost:5173/**` a **Redirect URLs**.
 4. Copiá `.env.example` como `.env.local` y completá solo:
 
@@ -42,13 +44,12 @@ Todos los nombres y registros académicos incluidos por `setup.sql` son sintéti
 | `demo_citaciones` | Citaciones con FK a curso, materia y docente. |
 | `demo_citacion_estudiantes` | Relación muchos-a-muchos entre citaciones y estudiantes. |
 | `demo_observaciones` | Observaciones ficticias con FK a estudiante y docente. |
-| `tutorias` | Tabla preexistente de horarios sencillos. Se conserva para instalaciones anteriores y solo se le permite lectura; la vista nueva de horarios usa `demo_curso_materias`. |
 
 Las relaciones se implementan con claves foráneas. Hay índices para búsquedas por curso, docente y fecha. El conjunto inicial contiene **6 cursos, 16 materias, 8 docentes, 30 estudiantes (5 por año), 77 asignaciones curso-materia, 18 tutorías, 30 asistencias, 12 citaciones, 17 vínculos de estudiantes a citaciones y 12 observaciones**.
 
 ## RLS y modo de solo lectura
 
-- RLS queda activo en todas las tablas `demo_*` y en `tutorias`.
+- RLS queda activo en todas las tablas `demo_*`.
 - Solo el rol autenticado recibe `SELECT`; `anon` no tiene acceso.
 - Se revocan permisos de escritura a `PUBLIC`, `anon` y `authenticated`. No se crean políticas de `INSERT`, `UPDATE` ni `DELETE`.
 - La interfaz no envía escrituras de datos a Supabase ni guarda cambios académicos en `localStorage`. Los formularios de citación, asistencia, perfil y configuración son de consulta; cambiar contraseñas y recuperar cuentas está deshabilitado. Iniciar/cerrar sesión sigue disponible.
