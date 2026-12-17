@@ -4,14 +4,24 @@
 
 La aplicación es una SPA de Vue 3 sin Vue Router. `App.vue` selecciona las vistas por perfil y carga el conjunto de demostración una vez por sesión autenticada. Las vistas consultan el mismo conjunto de datos; filtros, búsquedas, paginación y navegación solo cambian la interfaz.
 
-Todos los nombres y registros académicos incluidos por `setup.sql` son sintéticos. El script no crea cuentas ni contiene credenciales. **Es un reinicio destructivo de la demo:** elimina las tablas `public.demo_*` listadas y `public.tutorias`, junto con sus filas, y las vuelve a crear. No usa `CASCADE`, no toca `auth.users` y no elimina otras tablas. Hacé una copia de seguridad antes de ejecutarlo; no lo uses en producción.
+Todos los nombres y registros académicos incluidos por `setup.sql` son sintéticos. El script crea perfiles de acceso en `demo_usuarios`, pero no crea cuentas de Supabase Auth ni contiene contraseñas. **Es un reinicio destructivo de la demo:** elimina las tablas `public.demo_*` listadas y `public.tutorias`, junto con sus filas, y las vuelve a crear. No usa `CASCADE`, no toca `auth.users` y no elimina otras tablas. Hacé una copia de seguridad antes de ejecutarlo; no lo uses en producción.
 
 ## Configuración
 
 1. En Supabase, abrí **SQL Editor**, pegá el contenido completo de `supabase/setup.sql` y ejecutalo. Cada ejecución reemplaza los datos de las tablas de demostración y de `public.tutorias`. Si otra tabla depende de ellas, el `DROP` falla sin borrar esa dependencia; no agregues `CASCADE` para forzarlo.
-2. Las tablas `demo_docentes` y `demo_estudiantes` contienen los perfiles académicos sintéticos, pero no son cuentas para iniciar sesión. Creá una cuenta en **Crear cuenta de prueba** desde la pantalla de acceso, con un correo que puedas confirmar y una contraseña propia. La aplicación guarda el nombre y el rol elegido en los metadatos de la cuenta (`full_name` y `role`). Roles disponibles: `estudiante`, `docente`, `director`, `coordinador` y `preceptor`. Si Supabase requiere confirmación por correo, confirmá la cuenta antes de iniciar sesión. También podés crear cuentas desde `Authentication → Users`.
+2. Creá las cuentas de inicio de sesión desde **Authentication → Users → Add user** usando los correos de prueba de la tabla. El login requiere correo y contraseña. Marcá cada cuenta como confirmada para la demo, ya que las direcciones ficticias no reciben correo. No hace falta editar User Metadata: el rol y el perfil se cargan desde `demo_usuarios` al ejecutar `setup.sql`.
 
-   `setup.sql` no inserta usuarios en `auth.users` ni define contraseñas: Supabase Auth administra esas cuentas y sus credenciales. El registro solo crea la cuenta de acceso; no crea ni modifica estudiantes, cursos, tutorías u otros datos académicos. Los roles del formulario son para elegir qué vistas recorrer en esta demostración, no deben usarse como control de autorización en un sistema con datos reales.
+   Perfiles ficticios que el SQL carga automáticamente:
+
+   | Perfil | Correo | Rol | Código de perfil |
+   | --- | --- | --- | --- |
+   | Alumno | `andresmorillo@sistematutorias.lol` | `estudiante` | `EST-1-03` |
+   | Docente | `luissiccardi@sistematutorias.lol` | `docente` | `DOC-07` |
+   | Preceptora | `micaelasacci@sistematutorias.lol` | `preceptor` | — |
+   | Coordinadora | `marialuzlucero@sistematutorias.lol` | `coordinador` | — |
+   | Directora | `josefinagomez@sistematutorias.lol` | `director` | — |
+
+   `setup.sql` no crea usuarios de Auth ni define contraseñas; solo prepara sus perfiles. Asigná la contraseña al crear cada cuenta en Auth y no la guardes en archivos del proyecto. La app busca el perfil por el correo autenticado. Si falta la fila correspondiente en `demo_usuarios`, mostrará un error de perfil no asignado. Desactivá el registro público si la opción está disponible. Los roles organizan la demo y no son permisos para datos reales.
 3. En `Authentication → URL Configuration`, usá `http://localhost:5173` como **Site URL** y agregá `http://localhost:5173/**` a **Redirect URLs**.
 4. Copiá `.env.example` como `.env.local` y completá solo:
 
@@ -30,10 +40,13 @@ Todos los nombres y registros académicos incluidos por `setup.sql` son sintéti
 
    Si Vite ya estaba activo al cambiar las variables, reinicialo.
 
+   Para recorrer otros perfiles de muestra sin cerrar la sesión, primero iniciá sesión con una cuenta Auth válida. En desarrollo local podés abrir `http://localhost:5173/?tester=estudiante`, `?tester=docente`, `?tester=preceptor`, `?tester=coordinador` o `?tester=director`. Los perfiles de prueba muestran a Andres Morillo (EST-1-03), Luis Siccardi (DOC-07), Micaela Sacci, Maria Luz Lucero y Josefina Gomez. Este modo solo simula el perfil visible en el frontend y usa datos sintéticos; **no inicia sesión como otra cuenta ni evita Supabase Auth**. Solo está habilitado con Vite en modo desarrollo y se ignora en una compilación de producción.
+
 ## Modelo de datos
 
 | Tabla | Uso y relaciones |
 | --- | --- |
+| `demo_usuarios` | Perfil de acceso enlazado por correo de Auth: nombre, rol y código sintético. RLS deja consultar solo la fila del correo autenticado; no contiene contraseñas. |
 | `demo_cursos` | Un curso por año, del 1.º al 6.º. El año es único; no hay divisiones. |
 | `demo_materias` | Catálogo de 16 materias institucionales. |
 | `demo_docentes` | Docentes ficticios, áreas y estado. |
@@ -50,7 +63,7 @@ Las relaciones se implementan con claves foráneas. Hay índices para búsquedas
 ## RLS y modo de solo lectura
 
 - RLS queda activo en todas las tablas `demo_*`.
-- Solo el rol autenticado recibe `SELECT`; `anon` no tiene acceso.
+- Solo el rol autenticado recibe `SELECT`; `anon` no tiene acceso. En `demo_usuarios`, cada cuenta puede leer únicamente su propio perfil según el correo del token.
 - Se revocan permisos de escritura a `PUBLIC`, `anon` y `authenticated`. No se crean políticas de `INSERT`, `UPDATE` ni `DELETE`.
 - La interfaz no envía escrituras de datos a Supabase ni guarda cambios académicos en `localStorage`. Los formularios de citación, asistencia, perfil y configuración son de consulta; cambiar contraseñas y recuperar cuentas está deshabilitado. Iniciar/cerrar sesión sigue disponible.
 - Los datos `demo_*` son ficticios, por lo que todas las cuentas autenticadas pueden consultar el mismo conjunto de demostración. No uses este permiso amplio con datos reales de estudiantes.
@@ -77,7 +90,7 @@ Los resultados esperados para la segunda consulta son `true`, `false`, `false`, 
 
 ## Vistas conectadas
 
-- **Panel principal:** totales calculados desde cursos, estudiantes, docentes, tutorías, citaciones, asistencias y observaciones.
+- **Panel principal:** indicadores derivados de los datos sintéticos. El rol y `demo_code` vienen de `demo_usuarios`, asociado por el correo de Auth. El estudiante usa `EST-1-03` y el docente `DOC-07`; sus vistas se filtran por esos códigos.
 - **Estudiantes y profesores:** listados institucionales, filtros por año y búsqueda.
 - **Materias y horarios:** asignaciones por cada año, docente, día y horario.
 - **Tutorías, citaciones y observaciones:** datos de muestra con filtros y paginación donde corresponde.
@@ -86,7 +99,7 @@ Los resultados esperados para la segunda consulta son `true`, `false`, `false`, 
 - **Reportes:** conteos de asistencia, tutorías, citaciones y seguimiento. El reporte de uso de plataforma no tiene eventos de origen y se informa como no disponible.
 - **Nueva citación:** vista previa no editable; no crea registros.
 
-El panel de estudiante es una vista genérica de demostración: no existe una relación entre cuentas de Auth y estudiantes para mostrar un expediente individual. Los componentes `inicio.vue`, `PanelPrincipalCoordinacion.vue`, `configuracion.vue` y `register.vue` no están conectados a las secciones activas de `App.vue`; la navegación operativa está definida allí, no por rutas.
+El panel de estudiante y las vistas docentes usan `demo_code` desde `demo_usuarios`. Auth valida correo/contraseña y la tabla asigna el perfil de muestra; no hay contraseñas en tablas públicas. Los componentes `inicio.vue`, `PanelPrincipalCoordinacion.vue` y `configuracion.vue` no están conectados a las secciones activas de `App.vue`; la navegación operativa está definida allí, no por rutas. El registro público se quitó de la interfaz; las cuentas las administra el responsable desde Supabase Auth.
 
 ## Revisión rápida
 

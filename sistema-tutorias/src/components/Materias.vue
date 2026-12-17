@@ -65,10 +65,14 @@
 import { computed, ref } from 'vue'
 
 const props = defineProps({
-  demoData: { type: Object, required: true }
+  demoData: { type: Object, required: true },
+  session: { type: Object, default: () => ({}) }
 })
 const search = ref('')
-const subjects = computed(() => props.demoData.subjectAssignments)
+const subjects = computed(() => {
+  const teacherCode = props.session.demoCode || 'DOC-07'
+  return props.demoData.subjectAssignments.filter((assignment) => assignment.teacherCode === teacherCode)
+})
 
 const filteredSubjects = computed(() => {
   const query = normalize(search.value.trim())

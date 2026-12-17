@@ -118,10 +118,7 @@
             </p>
 
             <p class="register">
-              ¿No tenés cuenta?
-              <button type="button" @click="emit('crear-cuenta')">
-                Crear cuenta de prueba
-              </button>
+              Las cuentas de demostración las administra el responsable del proyecto.
             </p>
           </form>
         </template>
@@ -214,7 +211,7 @@
 import { reactive, ref } from 'vue'
 import { supabase, supabaseConfigured } from '../lib/supabase'
 
-const emit = defineEmits(['iniciar-sesion', 'crear-cuenta'])
+const emit = defineEmits(['iniciar-sesion'])
 
 const initialRecoveryParams = new URLSearchParams(window.location.search)
 const hasRecoveryParams = initialRecoveryParams.get('flujo') === 'recuperar'

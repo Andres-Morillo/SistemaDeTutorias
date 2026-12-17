@@ -125,16 +125,16 @@
 import { computed } from 'vue'
 
 const props = defineProps({
-  demoData: { type: Object, required: true }
+  demoData: { type: Object, required: true },
+  session: { type: Object, default: () => ({}) }
 })
 const emit = defineEmits(['cancelar'])
 
-const preview = computed(() => props.demoData.tutorings[0] || {})
-const previewStudents = computed(() => props.demoData.students
-  .filter((student) => student.year === Number(preview.value.course?.replace('°', '') || 1))
-  .slice(0, 2)
-  .map((student) => student.name)
-  .join(', '))
+const preview = computed(() => {
+  const teacherCode = props.session.demoCode || 'DOC-07'
+  return props.demoData.tutorings.find((tutoring) => tutoring.teacherCode === teacherCode) || {}
+})
+const previewStudents = computed(() => preview.value.student || '')
 const summary = computed(() => [
   { label: 'Curso', value: preview.value.course || '1°' },
   { label: 'Materia', value: preview.value.subject || 'Matemática' },

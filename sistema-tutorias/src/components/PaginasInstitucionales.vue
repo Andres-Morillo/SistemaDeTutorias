@@ -12,9 +12,9 @@
 
       <template v-if="page === 'inicio' && role === 'estudiante'">
         <section class="stats-grid student-stats" aria-label="Resumen académico">
-          <article class="stat-card green"><span class="stat-icon">✓</span><small>Asistencia de muestra</small><strong>{{ attendancePercent }}%</strong><span>Registro del conjunto de prueba</span></article>
-          <article class="stat-card purple"><span class="stat-icon">▣</span><small>Tutorías próximas</small><strong>{{ upcomingTutoringCount }}</strong><span>En la agenda de demostración</span></article>
-          <article class="stat-card yellow"><span class="stat-icon">▤</span><small>Estudiantes en seguimiento</small><strong>{{ followUpCount }}</strong><span>En los seis cursos</span></article>
+          <article class="stat-card green"><span class="stat-icon">✓</span><small>Mi asistencia</small><strong>{{ studentAttendancePercent }}%</strong><span>{{ currentStudent?.code || 'Sin perfil vinculado' }}</span></article>
+          <article class="stat-card purple"><span class="stat-icon">▣</span><small>Mis tutorías próximas</small><strong>{{ upcomingTutoringCount }}</strong><span>{{ currentStudent?.name || 'Perfil de muestra no encontrado' }}</span></article>
+          <article class="stat-card yellow"><span class="stat-icon">▤</span><small>Mi estado de seguimiento</small><strong>{{ currentStudent?.status || 'Sin perfil' }}</strong><span>{{ currentStudent?.followUp || 'Asigná demo_code en los metadatos de Auth.' }}</span></article>
         </section>
         <section class="portal-card">
           <div class="card-heading"><div><span class="section-label">Agenda</span><h2>Próximas tutorías</h2></div></div>
@@ -77,16 +77,15 @@
           </div>
           <div class="table-scroll">
             <table>
-              <thead><tr><th>Nombre</th><th v-if="isStudentList">Año / curso</th><th v-else>Área</th><th v-if="isStudentList">Docente / referente</th><th>Estado</th><th>Seguimiento</th></tr></thead>
+              <thead><tr><th>Nombre</th><th v-if="isStudentList">Año</th><th v-else>Área</th><th>Estado</th><th>Seguimiento</th></tr></thead>
               <tbody>
                 <tr v-for="record in filteredRecords" :key="record.id">
                   <td class="person-cell"><span class="avatar">{{ initials(record.name) }}</span><strong>{{ record.name }}</strong></td>
-                  <td>{{ isStudentList ? `${record.year}° ${record.group}` : record.area }}</td>
-                  <td v-if="isStudentList">{{ record.teacher }}</td>
+                  <td>{{ isStudentList ? `${record.year}°` : record.area }}</td>
                   <td><span class="status-badge" :class="record.statusClass">{{ record.status }}</span></td>
                   <td>{{ record.followUp }}</td>
                 </tr>
-                <tr v-if="filteredRecords.length === 0"><td class="empty-cell" :colspan="isStudentList ? 5 : 4">No hay registros que coincidan con la búsqueda.</td></tr>
+                <tr v-if="filteredRecords.length === 0"><td class="empty-cell" colspan="4">No hay registros que coincidan con la búsqueda.</td></tr>
               </tbody>
             </table>
           </div>
@@ -173,13 +172,13 @@ const dashboards = {
   docente: {
     title: 'Panel principal del docente',
     stats: [
-      { label: 'Mis estudiantes', value: '28', note: 'en tus cursos', icon: '👥', color: 'green' },
-      { label: 'Tutorías próximas', value: '4', note: 'esta semana', icon: '▣', color: 'purple' },
-      { label: 'Citaciones pendientes', value: '3', note: 'para seguimiento', icon: '◷', color: 'yellow' },
-      { label: 'Materias a cargo', value: '2', note: 'este ciclo lectivo', icon: '▤', color: 'blue' }
+      { label: 'Mis estudiantes', value: 0, note: 'en cursos de la muestra', icon: '👥', color: 'green' },
+      { label: 'Tutorías próximas', value: 0, note: 'en la agenda de la muestra', icon: '▣', color: 'purple' },
+      { label: 'Citaciones pendientes', value: 0, note: 'asignadas al perfil de muestra', icon: '◷', color: 'yellow' },
+      { label: 'Materias a cargo', value: 0, note: 'asignadas al perfil de muestra', icon: '▤', color: 'blue' }
     ],
     links: [
-      { id: 'nueva-citacion', label: 'Vista de citación', description: 'Revisar el formulario de muestra', icon: '＋', color: 'yellow' },
+      { id: 'nueva-citacion', label: 'Vista previa de citación', description: 'Consultar un ejemplo; no se guarda', icon: '＋', color: 'yellow' },
       { id: 'estudiantes-docente', label: 'Mis estudiantes', description: 'Ver cursos y seguimiento', icon: '👥', color: 'green' },
       { id: 'horarios', label: 'Mis horarios', description: 'Consultar tutorías', icon: '◷', color: 'blue' },
       { id: 'reporte-docente', label: 'Reportes', description: 'Revisar actividad', icon: '▤', color: 'purple' }
@@ -188,10 +187,10 @@ const dashboards = {
   preceptor: {
     title: 'Panel principal de preceptoría',
     stats: [
-      { label: 'Estudiantes', value: '124', note: 'a cargo', icon: '👥', color: 'green' },
-      { label: 'Asistencia de hoy', value: '92%', note: 'registro de muestra', icon: '✓', color: 'blue' },
-      { label: 'Tutorías activas', value: '8', note: 'esta semana', icon: '▣', color: 'purple' },
-      { label: 'Alertas de seguimiento', value: '5', note: 'para revisar', icon: '△', color: 'yellow' }
+      { label: 'Estudiantes', value: 0, note: 'en el conjunto de muestra', icon: '👥', color: 'green' },
+      { label: 'Asistencia de muestra', value: '0%', note: 'sobre registros definidos', icon: '✓', color: 'blue' },
+      { label: 'Tutorías próximas', value: 0, note: 'en la agenda de la muestra', icon: '▣', color: 'purple' },
+      { label: 'Observaciones', value: 0, note: 'en el conjunto de muestra', icon: '△', color: 'yellow' }
     ],
     links: [
       { id: 'asistencia', label: 'Asistencia', description: 'Consultar el registro de muestra', icon: '✓', color: 'green' },
@@ -202,10 +201,10 @@ const dashboards = {
   director: {
     title: 'Panel principal de dirección',
     stats: [
-      { label: 'Estudiantes', value: '530', note: 'matrícula de muestra', icon: '👥', color: 'green' },
-      { label: 'Profesores', value: '58', note: 'equipo docente', icon: '♙', color: 'purple' },
-      { label: 'Asistencia promedio', value: '94%', note: 'este mes', icon: '✓', color: 'blue' },
-      { label: 'Reportes disponibles', value: '6', note: 'para consultar', icon: '▤', color: 'yellow' }
+      { label: 'Estudiantes', value: 0, note: 'en el conjunto de muestra', icon: '👥', color: 'green' },
+      { label: 'Docentes', value: 0, note: 'en el conjunto de muestra', icon: '♙', color: 'purple' },
+      { label: 'Asistencia registrada', value: '0%', note: 'sobre registros definidos', icon: '✓', color: 'blue' },
+      { label: 'Citaciones', value: 0, note: 'en el conjunto de muestra', icon: '▤', color: 'yellow' }
     ],
     links: [
       { id: 'estudiantes-direccion', label: 'Estudiantes', description: 'Vista general', icon: '👥', color: 'green' },
@@ -216,10 +215,10 @@ const dashboards = {
   coordinador: {
     title: 'Panel principal de coordinación',
     stats: [
-      { label: 'Estudiantes', value: '530', note: 'en seguimiento', icon: '👥', color: 'green' },
-      { label: 'Profesores', value: '58', note: 'activos', icon: '♙', color: 'purple' },
-      { label: 'Tutorías', value: '45', note: 'este mes', icon: '▣', color: 'yellow' },
-      { label: 'Observaciones', value: '12', note: 'por revisar', icon: '▤', color: 'blue' }
+      { label: 'Estudiantes', value: 0, note: 'en el conjunto de muestra', icon: '👥', color: 'green' },
+      { label: 'Docentes', value: 0, note: 'en el conjunto de muestra', icon: '♙', color: 'purple' },
+      { label: 'Tutorías', value: 0, note: 'en el conjunto de muestra', icon: '▣', color: 'yellow' },
+      { label: 'Observaciones', value: 0, note: 'en el conjunto de muestra', icon: '▤', color: 'blue' }
     ],
     links: [
       { id: 'estudiantes-coordinacion', label: 'Estudiantes', description: 'Consultar seguimiento', icon: '👥', color: 'green' },
@@ -231,28 +230,48 @@ const dashboards = {
 }
 
 const role = computed(() => props.session.role || 'docente')
+const studentCode = computed(() => props.session.demoCode || 'EST-1-03')
+const teacherCode = computed(() => props.session.demoCode || 'DOC-07')
 const roleNames = { estudiante: 'Estudiante', docente: 'Docente', preceptor: 'Preceptoría', director: 'Dirección', coordinador: 'Coordinación' }
 const roleName = computed(() => roleNames[role.value] || 'Institución')
 const studentCount = computed(() => props.demoData.students.length)
 const teacherCount = computed(() => props.demoData.teachers.length)
-const pendingCitationCount = computed(() => props.demoData.citations.filter((item) => item.status === 'Pendiente').length)
+const currentStudent = computed(() => props.demoData.students.find((item) => item.code === studentCode.value))
+const currentTeacher = computed(() => props.demoData.teachers.find((item) => item.code === teacherCode.value))
+const teacherAssignments = computed(() => props.demoData.subjectAssignments.filter((item) => item.teacherCode === teacherCode.value))
+const teacherCourseYears = computed(() => new Set(teacherAssignments.value.map((item) => item.year)))
+const teacherStudents = computed(() => props.demoData.students.filter((item) => teacherCourseYears.value.has(item.year)))
+const teacherTutorings = computed(() => props.demoData.tutorings.filter((item) => item.teacherCode === teacherCode.value))
+const teacherCitations = computed(() => props.demoData.citations.filter((item) => item.teacherCode === teacherCode.value))
+const pendingCitationCount = computed(() => (role.value === 'docente' ? teacherCitations.value : props.demoData.citations)
+  .filter((item) => item.status === 'Pendiente').length)
 const now = new Date()
 const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
-const upcomingTutorings = computed(() => props.demoData.tutorings.filter((item) =>
-  item.date >= today && ['Programada', 'Pendiente'].includes(item.status)
-))
+const upcomingTutorings = computed(() => {
+  const source = role.value === 'docente'
+    ? teacherTutorings.value
+    : role.value === 'estudiante'
+      ? props.demoData.tutorings.filter((item) => item.studentCode === studentCode.value)
+      : props.demoData.tutorings
+  return source.filter((item) => item.date >= today && ['Programada', 'Pendiente'].includes(item.status))
+})
 const upcomingTutoringCount = computed(() => upcomingTutorings.value.length)
-const followUpCount = computed(() => props.demoData.students.filter((item) => item.status === 'En seguimiento').length)
 const attendancePercent = computed(() => {
   const decidedAttendance = props.demoData.attendance.filter((item) => item.status !== 'Pendiente')
   if (!decidedAttendance.length) return 0
   const present = decidedAttendance.filter((item) => item.status === 'Presente').length
   return Math.round((present / decidedAttendance.length) * 100)
 })
+const studentAttendancePercent = computed(() => {
+  if (!currentStudent.value) return 0
+  const records = props.demoData.attendance.filter((item) => item.studentId === currentStudent.value.id && item.status !== 'Pendiente')
+  if (!records.length) return 0
+  return Math.round((records.filter((item) => item.status === 'Presente').length / records.length) * 100)
+})
 const dynamicStats = computed(() => ({
-  docente: [studentCount.value, upcomingTutoringCount.value, pendingCitationCount.value, props.demoData.subjects.length],
+  docente: [teacherStudents.value.length, upcomingTutoringCount.value, pendingCitationCount.value, new Set(teacherAssignments.value.map((item) => item.subjectId)).size],
   preceptor: [studentCount.value, `${attendancePercent.value}%`, upcomingTutoringCount.value, props.demoData.observations.length],
-  director: [studentCount.value, teacherCount.value, `${attendancePercent.value}%`, 3],
+  director: [studentCount.value, teacherCount.value, `${attendancePercent.value}%`, props.demoData.citations.length],
   coordinador: [studentCount.value, teacherCount.value, props.demoData.tutorings.length, props.demoData.observations.length]
 }))
 const dashboard = computed(() => {
@@ -264,14 +283,27 @@ const dashboard = computed(() => {
   }
 })
 const pageTitle = computed(() => props.page === 'inicio' ? dashboard.value.title : (pageInfo[props.page]?.title || 'Gestión institucional'))
-const pageDescription = computed(() => props.page === 'inicio' ? `Hola, ${props.session.name || roleName.value}. ${pageInfo.inicio.description}` : (pageInfo[props.page]?.description || ''))
+const pageDescription = computed(() => {
+  if (props.page !== 'inicio') return pageInfo[props.page]?.description || ''
+  const identity = role.value === 'estudiante' && currentStudent.value
+    ? `Perfil de muestra: ${currentStudent.value.name} (${currentStudent.value.code}). `
+    : role.value === 'docente' && currentTeacher.value
+      ? `Perfil docente de muestra: ${currentTeacher.value.name} (${currentTeacher.value.code}). `
+    : ''
+  return `Hola, ${props.session.name || roleName.value}. ${identity}${pageInfo.inicio.description}`
+})
 const isStudentList = computed(() => props.page.startsWith('estudiantes-'))
 const search = ref('')
 const yearFilter = ref('Todos')
 const statusFilter = ref('Todos')
 const years = [1, 2, 3, 4, 5, 6]
 
-const records = computed(() => isStudentList.value ? props.demoData.students : props.demoData.teachers)
+const records = computed(() => {
+  if (isStudentList.value) {
+    return props.page === 'estudiantes-docente' ? teacherStudents.value : props.demoData.students
+  }
+  return props.demoData.teachers
+})
 const filteredRecords = computed(() => records.value.filter((record) => {
   const matchesSearch = `${record.name} ${record.area || ''} ${record.teacher || ''} ${record.followUp}`.toLocaleLowerCase('es').includes(search.value.trim().toLocaleLowerCase('es'))
   const matchesYear = yearFilter.value === 'Todos' || String(record.year) === String(yearFilter.value)

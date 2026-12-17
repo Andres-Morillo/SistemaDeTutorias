@@ -1,7 +1,6 @@
 <script setup>
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import Login from './components/login.vue'
-import Register from './components/register.vue'
 import Sidebar from './components/sidebar.vue'
 import NuevaCitacion from './components/nuevacitacion.vue'
 import MisCitaciones from './components/miscitaciones.vue'
@@ -24,11 +23,18 @@ const roleSections = {
   coordinador: ['inicio', 'estudiantes-coordinacion', 'profesores-coordinacion', 'observaciones-coordinacion', 'tutorias-coordinacion', 'configuracion'],
   preceptor: ['inicio', 'asistencia', 'estudiantes-preceptoria', 'tutorias-preceptoria', 'configuracion']
 }
+const testerProfiles = {
+  estudiante: { role: 'estudiante', demoCode: 'EST-1-03', name: 'Andres Morillo' },
+  docente: { role: 'docente', demoCode: 'DOC-07', name: 'Luis Siccardi' },
+  preceptor: { role: 'preceptor', demoCode: '', name: 'Micaela Sacci' },
+  coordinador: { role: 'coordinador', demoCode: '', name: 'Maria Luz Lucero' },
+  director: { role: 'director', demoCode: '', name: 'Josefina Gomez' }
+}
 const session = ref(null)
 const demoData = ref(createEmptyDemoData())
 const isDataLoading = ref(false)
 const dataError = ref('')
-const isRegistering = ref(false)
+const authProfileError = ref('')
 const currentSection = ref('inicio')
 const isWorkspaceVisible = ref(false)
 const sectionViews = {
@@ -50,26 +56,33 @@ const activeSectionView = computed(() => sectionViews[currentSection.value] ?? P
 let authSubscription
 let activeUserId = null
 let dataRequestId = 0
+let profileRequestId = 0
 
 onMounted(async () => {
   if (!supabase) return
 
   const { data } = supabase.auth.onAuthStateChange((event, authSession) => {
     if (event === 'PASSWORD_RECOVERY') {
+      profileRequestId += 1
       session.value = null
       isWorkspaceVisible.value = false
+      authProfileError.value = ''
       clearDemoData()
       return
     }
 
     if (authSession) {
-      startSession(authSession.user)
+      window.setTimeout(() => {
+        void startSession(authSession.user)
+      }, 0)
       return
     }
 
+    profileRequestId += 1
     session.value = null
     isWorkspaceVisible.value = false
     currentSection.value = 'inicio'
+    authProfileError.value = ''
     clearDemoData()
   })
   authSubscription = data.subscription
@@ -79,7 +92,7 @@ onMounted(async () => {
     console.error('No se pudo recuperar la sesión de Supabase.', error)
     return
   }
-  if (sessionData.session) startSession(sessionData.session.user)
+  if (sessionData.session) void startSession(sessionData.session.user)
 })
 
 onUnmounted(() => authSubscription?.unsubscribe())
@@ -107,26 +120,64 @@ function navigateTo(section) {
   window.scrollTo(0, 0)
 }
 
-function startSession(user) {
-  const email = user.email || ''
-  const metadata = user.user_metadata || {}
-  session.value = {
-    name: metadata.full_name || metadata.name || email.split('@')[0] || 'Usuario',
-    email,
-    role: normalizeRole(metadata.role)
-  }
-  currentSection.value = 'inicio'
-  isWorkspaceVisible.value = true
-  window.scrollTo(0, 0)
-  if (activeUserId !== user.id) {
-    activeUserId = user.id
-    void refreshDemoData()
-  }
+function getTesterProfile() {
+  if (!import.meta.env.DEV) return null
+
+  const requestedRole = new URLSearchParams(window.location.search).get('tester')?.toLocaleLowerCase('es')
+  return testerProfiles[requestedRole] || null
 }
 
-function handleAccountCreated(user) {
-  isRegistering.value = false
-  startSession(user)
+async function startSession(user) {
+  const requestId = ++profileRequestId
+  const email = (user.email || '').trim().toLowerCase()
+  authProfileError.value = ''
+
+  if (!supabase || !email) {
+    authProfileError.value = 'No se pudo identificar la cuenta autenticada.'
+    return
+  }
+
+  try {
+    const { data: profile, error } = await supabase
+      .from('demo_usuarios')
+      .select('nombre, role, demo_code')
+      .eq('email', email)
+      .maybeSingle()
+
+    if (requestId !== profileRequestId) return
+    if (error) throw error
+    if (!profile) {
+      session.value = null
+      isWorkspaceVisible.value = false
+      clearDemoData()
+      authProfileError.value = `La cuenta ${email} no tiene un perfil de demo asignado. Revisá que figure en demo_usuarios y volvé a cargar la página.`
+      return
+    }
+
+    const testerProfile = getTesterProfile()
+    session.value = {
+      name: testerProfile?.name || profile.nombre,
+      email,
+      authEmail: email,
+      role: testerProfile?.role || normalizeRole(profile.role),
+      demoCode: testerProfile ? testerProfile.demoCode : (profile.demo_code || ''),
+      testerPreview: Boolean(testerProfile)
+    }
+    currentSection.value = 'inicio'
+    isWorkspaceVisible.value = true
+    window.scrollTo(0, 0)
+    if (activeUserId !== user.id) {
+      activeUserId = user.id
+      void refreshDemoData()
+    }
+  } catch (error) {
+    if (requestId !== profileRequestId) return
+    console.error('No se pudo cargar el perfil de demostración.', error)
+    session.value = null
+    isWorkspaceVisible.value = false
+    clearDemoData()
+    authProfileError.value = `No se pudo cargar el perfil de demostración: ${error.message}`
+  }
 }
 
 async function refreshDemoData() {
@@ -176,16 +227,10 @@ async function logout() {
   <div class="app">
 
     <div v-show="!isWorkspaceVisible" class="auth-view">
-      <Login
-        v-if="!isRegistering"
-        @iniciar-sesion="startSession"
-        @crear-cuenta="isRegistering = true"
-      />
-      <Register
-        v-else
-        @cambiar-a-login="isRegistering = false"
-        @cuenta-creada="handleAccountCreated"
-      />
+      <Login @iniciar-sesion="startSession" />
+      <p v-if="authProfileError" class="data-notice data-error auth-profile-error" role="alert">
+        {{ authProfileError }}
+      </p>
     </div>
     <div v-if="isWorkspaceVisible" class="layout">
       <Sidebar
@@ -196,6 +241,9 @@ async function logout() {
       />
 
       <main class="contenido">
+        <p v-if="session.testerPreview" class="tester-notice" role="status">
+          Perfil de prueba local: {{ session.role }}. La cuenta autenticada sigue siendo {{ session.authEmail }}; no se inició sesión como otra persona.
+        </p>
         <p v-if="isDataLoading" class="data-notice" role="status">Cargando datos de demostración…</p>
         <div v-else-if="dataError" class="data-notice data-error" role="alert">
           {{ dataError }}
@@ -273,6 +321,20 @@ body {
   border-radius: 0.75rem;
   background: #f4eefb;
   color: #49376a;
+  font-size: 0.9rem;
+}
+
+.auth-profile-error {
+  margin: 0 1.5rem 1rem;
+}
+
+.tester-notice {
+  margin: 0 0 1rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid #e5b54c;
+  border-radius: 0.75rem;
+  background: #fff7dd;
+  color: #624814;
   font-size: 0.9rem;
 }
 

@@ -12,7 +12,15 @@ drop table if exists public.demo_estudiantes;
 drop table if exists public.demo_docentes;
 drop table if exists public.demo_materias;
 drop table if exists public.demo_cursos;
+drop table if exists public.demo_usuarios;
 drop table if exists public.tutorias;
+
+create table public.demo_usuarios (
+  email text primary key check (email = lower(email)),
+  nombre text not null,
+  role text not null check (role in ('estudiante', 'docente', 'preceptor', 'coordinador', 'director')),
+  demo_code text
+);
 
 create table if not exists public.demo_cursos (
   id integer primary key,
@@ -118,6 +126,15 @@ create index if not exists demo_citaciones_fecha_idx
 create index if not exists demo_observaciones_fecha_idx
   on public.demo_observaciones (fecha desc);
 
+insert into public.demo_usuarios (email, nombre, role, demo_code)
+values
+  ('andresmorillo@sistematutorias.lol', 'Andres Morillo', 'estudiante', 'EST-1-03'),
+  ('luissiccardi@sistematutorias.lol', 'Luis Siccardi', 'docente', 'DOC-07'),
+  ('andriuwu67@gmail.com', 'Luis Siccardi', 'docente', 'DOC-07'),
+  ('micaelasacci@sistematutorias.lol', 'Micaela Sacci', 'preceptor', null),
+  ('marialuzlucero@sistematutorias.lol', 'Maria Luz Lucero', 'coordinador', null),
+  ('josefinagomez@sistematutorias.lol', 'Josefina Gomez', 'director', null);
+
 insert into public.demo_cursos (id, anio, nombre)
 values
   (1, 1, '1.º año'),
@@ -156,7 +173,7 @@ values
   (4, 'DOC-04', 'Tomás', 'Roldán', 'Tecnología y Robótica', 'Activo'),
   (5, 'DOC-05', 'Malena', 'Funes', 'Ciencias Naturales', 'Activo'),
   (6, 'DOC-06', 'Nicolás', 'Vega', 'Formación y Ética', 'Activo'),
-  (7, 'DOC-07', 'Abril', 'Molina', 'Arte y Teatro', 'Activo'),
+  (7, 'DOC-07', 'Luis', 'Siccardi', 'Arte y Teatro', 'Activo'),
   (8, 'DOC-08', 'Santiago', 'Luna', 'Educación Física', 'A revisar')
 on conflict do nothing;
 
@@ -165,7 +182,7 @@ select students.codigo, students.nombre, students.apellido, courses.id, students
 from (values
   ('EST-1-01', 'Alma', 'Benítez', 1, 'Activo', 'Sin alertas'),
   ('EST-1-02', 'Thiago', 'Pereyra', 1, 'En seguimiento', 'Apoyo en Matemática'),
-  ('EST-1-03', 'Mora', 'Cabrera', 1, 'Activo', 'Seguimiento general'),
+  ('EST-1-03', 'Andres', 'Morillo', 1, 'Activo', 'Seguimiento general'),
   ('EST-1-04', 'Benjamín', 'Arias', 1, 'Activo', 'Sin alertas'),
   ('EST-1-05', 'Olivia', 'Méndez', 1, 'En seguimiento', 'Acompañamiento de asistencia'),
   ('EST-2-01', 'Lautaro', 'Silva', 2, 'Activo', 'Sin alertas'),
@@ -385,6 +402,14 @@ join public.demo_docentes teachers on teachers.codigo = observations.teacher_cod
 on conflict (codigo_demo) do nothing;
 
 grant usage on schema public to authenticated;
+
+alter table public.demo_usuarios enable row level security;
+revoke all on table public.demo_usuarios from public, anon, authenticated;
+grant select on table public.demo_usuarios to authenticated;
+drop policy if exists demo_usuario_own_read on public.demo_usuarios;
+create policy demo_usuario_own_read
+on public.demo_usuarios for select to authenticated
+using (lower(email) = lower((select auth.jwt() ->> 'email')));
 
 do $$
 declare

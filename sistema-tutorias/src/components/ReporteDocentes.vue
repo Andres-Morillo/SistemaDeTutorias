@@ -9,9 +9,10 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 const props = defineProps({
-  demoData: { type: Object, required: true }
+  demoData: { type: Object, required: true },
+  session: { type: Object, default: () => ({}) }
 })
 const selected = ref('attendance')
 const from = ref('2026-11-01')
@@ -22,14 +23,24 @@ const reports = [
   { id: 'subject', title: 'Citación por materia', description: 'Revisá las citaciones organizadas', icon: '▤', color: 'purple' },
   { id: 'students', title: 'Estudiantes citados', description: 'Analizá el seguimiento individual', icon: '●', color: 'yellow' }
 ]
+const teacherCode = computed(() => props.session.demoCode || 'DOC-07')
+const teacherYears = computed(() => new Set(
+  props.demoData.subjectAssignments
+    .filter((item) => item.teacherCode === teacherCode.value)
+    .map((item) => item.year)
+))
+const teacherCitations = computed(() => props.demoData.citations
+  .filter((item) => item.teacherCode === teacherCode.value))
+const teacherAttendance = computed(() => props.demoData.attendance
+  .filter((item) => teacherYears.value.has(item.year)))
 function generate() {
   if (from.value > to.value) {
     message.value = 'La fecha inicial debe ser anterior a la fecha final.'
     return
   }
   const inRange = (date) => date >= from.value && date <= to.value
-  const citations = props.demoData.citations.filter((item) => inRange(item.date))
-  const attendance = props.demoData.attendance.filter((item) => inRange(item.date))
+  const citations = teacherCitations.value.filter((item) => inRange(item.date))
+  const attendance = teacherAttendance.value.filter((item) => inRange(item.date))
   const count = selected.value === 'attendance'
     ? attendance.length
     : selected.value === 'subject'

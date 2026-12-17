@@ -52,7 +52,7 @@ export async function loadDemoData() {
       'tutorías',
       supabase
         .from('demo_sesiones')
-        .select('id, fecha, hora, lugar, estado, estudiante:demo_estudiantes!inner(nombre, apellido, curso:demo_cursos!inner(anio, nombre)), materia:demo_materias!inner(nombre), docente:demo_docentes!inner(nombre, apellido)')
+        .select('id, fecha, hora, lugar, estado, estudiante:demo_estudiantes!inner(id, codigo, nombre, apellido, curso:demo_cursos!inner(anio, nombre)), materia:demo_materias!inner(nombre), docente:demo_docentes!inner(codigo, nombre, apellido)')
         .order('fecha', { ascending: false })
     ),
     readTable(
@@ -66,7 +66,7 @@ export async function loadDemoData() {
       'citaciones',
       supabase
         .from('demo_citaciones')
-        .select('id, fecha, hora, motivo, estado, notificacion, curso:demo_cursos!inner(anio, nombre), materia:demo_materias!inner(nombre), docente:demo_docentes!inner(nombre, apellido), estudiantes:demo_citacion_estudiantes(estudiante:demo_estudiantes!inner(nombre, apellido))')
+        .select('id, fecha, hora, motivo, estado, notificacion, curso:demo_cursos!inner(anio, nombre), materia:demo_materias!inner(nombre), docente:demo_docentes!inner(codigo, nombre, apellido), estudiantes:demo_citacion_estudiantes(estudiante:demo_estudiantes!inner(nombre, apellido))')
         .order('fecha', { ascending: false })
     ),
     readTable(
@@ -124,6 +124,7 @@ export async function loadDemoData() {
     subjectAssignments,
     schedules: subjectAssignments.map((item) => ({
       id: item.id,
+      teacherCode: item.teacherCode,
       subject: item.subject,
       course: formatCourse(item.year),
       day: item.day,
@@ -133,9 +134,12 @@ export async function loadDemoData() {
       id: item.id,
       date: item.fecha,
       time: formatTime(item.hora),
+      studentId: item.estudiante.id,
+      studentCode: item.estudiante.codigo,
       student: fullName(item.estudiante),
       course: formatCourse(item.estudiante.curso.anio),
       subject: item.materia.nombre,
+      teacherCode: item.docente.codigo,
       teacher: fullName(item.docente),
       place: item.lugar,
       status: item.estado
@@ -156,6 +160,7 @@ export async function loadDemoData() {
       time: formatTime(item.hora),
       course: formatCourse(item.curso.anio),
       subject: item.materia.nombre,
+      teacherCode: item.docente.codigo,
       teacher: fullName(item.docente),
       students: item.estudiantes.map((link) => fullName(link.estudiante)),
       reason: item.motivo,

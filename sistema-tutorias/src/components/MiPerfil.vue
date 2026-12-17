@@ -7,9 +7,7 @@
           <h1>Mi perfil</h1>
           <p>Consultá los datos de la cuenta y la oferta académica de muestra.</p>
         </div>
-        <button class="bell" type="button" aria-label="Notificaciones">
-          ♧<b>3</b>
-        </button>
+        <button class="bell" type="button" aria-label="Notificaciones">♧</button>
       </header>
 
       <section class="profile-card">
@@ -93,7 +91,10 @@ const form = reactive({
   school: "Institución de demostración",
   address: "Sin ubicación cargada",
 });
-const sampleAssignments = computed(() => props.demoData.subjectAssignments.slice(0, 3))
+const sampleAssignments = computed(() => {
+  const teacherCode = props.session.demoCode || 'DOC-07'
+  return props.demoData.subjectAssignments.filter((item) => item.teacherCode === teacherCode).slice(0, 3)
+})
 const initials = computed(() =>
   form.name
     .split(" ")

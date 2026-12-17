@@ -6,7 +6,7 @@
           <span class="eyebrow">Organización semanal</span>
           <h1>Horarios de tutorías</h1>
           <p>
-            Consultá los horarios disponibles para los seis años.
+            Consultá las materias y cursos asignados al perfil docente de muestra.
           </p>
         </div>
         <button class="bell" type="button" aria-label="Actualizar horarios" :disabled="isLoading" @click="emit('refresh-data')">
@@ -117,13 +117,17 @@ import { computed, ref } from 'vue'
 
 const props = defineProps({
   demoData: { type: Object, required: true },
+  session: { type: Object, default: () => ({}) },
   dataLoading: { type: Boolean, default: false },
   dataError: { type: String, default: '' }
 })
 const emit = defineEmits(['refresh-data'])
 const search = ref('')
 const day = ref('Todos')
-const schedules = computed(() => props.demoData.schedules)
+const schedules = computed(() => {
+  const teacherCode = props.session.demoCode || 'DOC-07'
+  return props.demoData.schedules.filter((schedule) => schedule.teacherCode === teacherCode)
+})
 const isLoading = computed(() => props.dataLoading)
 const errorMessage = computed(() => props.dataError)
 const firstSchedule = computed(() => schedules.value[0])

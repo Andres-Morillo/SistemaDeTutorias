@@ -189,14 +189,18 @@
 import { computed, reactive, ref, watch } from 'vue'
 
 const props = defineProps({
-  demoData: { type: Object, required: true }
+  demoData: { type: Object, required: true },
+  session: { type: Object, default: () => ({}) }
 })
 
 const pageSize = 5
 const currentPage = ref(1)
 const activeNotificationId = ref(null)
 
-const citations = computed(() => props.demoData.citations)
+const citations = computed(() => {
+  const teacherCode = props.session.demoCode || 'DOC-07'
+  return props.demoData.citations.filter((citation) => citation.teacherCode === teacherCode)
+})
 
 const filters = reactive({
   date: 'all',

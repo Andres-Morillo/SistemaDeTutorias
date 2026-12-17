@@ -7,7 +7,7 @@
           <h1>Asistencia</h1>
           <p>Consultá el registro de asistencia de la muestra.</p>
         </div>
-        <button class="bell">♧<b>3</b></button>
+        <button class="bell" type="button" aria-label="Notificaciones">♧</button>
       </header>
       <section class="attendance-card">
         <div class="card-heading">
