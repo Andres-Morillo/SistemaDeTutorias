@@ -136,7 +136,13 @@
                     class="notification-popover"
                     role="status"
                   >
-                    Sin detalles adicionales.
+                    <p><strong>Notificación:</strong> {{ citation.notification || 'Sin definir' }}</p>
+                    <p v-if="citation.place"><strong>Lugar:</strong> {{ citation.place }}</p>
+                    <p v-if="citation.content"><strong>Contenido:</strong> {{ citation.content }}</p>
+                    <p v-if="citation.observations"><strong>Observaciones:</strong> {{ citation.observations }}</p>
+                    <p v-if="!citation.place && !citation.content && !citation.observations">
+                      No hay detalles adicionales.
+                    </p>
                   </div>
                 </td>
               </tr>

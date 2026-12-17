@@ -15,12 +15,20 @@ import Configuracion from './components/AjustesConfiguracion.vue'
 import PaginasInstitucionales from './components/PaginasInstitucionales.vue'
 import { supabase } from './lib/supabase'
 import { createEmptyDemoData, loadDemoData } from './lib/demoData'
+import {
+  LOCAL_DEMO_STORAGE_KEY,
+  createLocalCitationRecords,
+  mergeLocalDemoChanges,
+  resetLocalDemoChanges,
+  saveLocalTutoringAttendance,
+  saveLocalCitation
+} from './lib/localDemoStore'
 
 const roleSections = {
   estudiante: ['inicio'],
-  docente: ['inicio', 'perfil-docente', 'nueva-citacion', 'mis-citaciones', 'materias', 'estudiantes-docente', 'horarios', 'reporte-docente', 'configuracion'],
+  docente: ['inicio', 'perfil-docente', 'nueva-citacion', 'mis-citaciones', 'asistencia-docente', 'materias', 'estudiantes-docente', 'horarios', 'reporte-docente', 'configuracion'],
   director: ['inicio', 'estudiantes-direccion', 'profesores-direccion', 'reportes', 'configuracion'],
-  coordinador: ['inicio', 'estudiantes-coordinacion', 'profesores-coordinacion', 'observaciones-coordinacion', 'tutorias-coordinacion', 'configuracion'],
+  coordinador: ['inicio', 'estudiantes-coordinacion', 'profesores-coordinacion', 'observaciones-coordinacion', 'tutorias-coordinacion', 'asistencia-coordinacion', 'configuracion'],
   preceptor: ['inicio', 'asistencia', 'estudiantes-preceptoria', 'tutorias-preceptoria', 'configuracion']
 }
 const testerProfiles = {
@@ -32,17 +40,22 @@ const testerProfiles = {
 }
 const session = ref(null)
 const demoData = ref(createEmptyDemoData())
+const baseDemoData = ref(createEmptyDemoData())
 const isDataLoading = ref(false)
 const dataError = ref('')
 const authProfileError = ref('')
+const localActionMessage = ref('')
+const localActionError = ref(false)
 const currentSection = ref('inicio')
 const isWorkspaceVisible = ref(false)
 const sectionViews = {
   inicio: PaginasInstitucionales,
   'nueva-citacion': NuevaCitacion,
   'mis-citaciones': MisCitaciones,
+  'asistencia-docente': SistemaPreceptoria,
   materias: Materias,
   asistencia: SistemaPreceptoria,
+  'asistencia-coordinacion': SistemaPreceptoria,
   'perfil-docente': MiPerfil,
   'reporte-docente': ReporteDocentes,
   'estudiantes-coordinacion': EstudiantesCoordinacion,
@@ -59,6 +72,7 @@ let dataRequestId = 0
 let profileRequestId = 0
 
 onMounted(async () => {
+  window.addEventListener('storage', handleLocalStorageChange)
   if (!supabase) return
 
   const { data } = supabase.auth.onAuthStateChange((event, authSession) => {
@@ -95,7 +109,10 @@ onMounted(async () => {
   if (sessionData.session) void startSession(sessionData.session.user)
 })
 
-onUnmounted(() => authSubscription?.unsubscribe())
+onUnmounted(() => {
+  authSubscription?.unsubscribe()
+  window.removeEventListener('storage', handleLocalStorageChange)
+})
 
 function normalizeRole(role) {
   const normalized = String(role ?? 'docente').toLocaleLowerCase('es')
@@ -186,10 +203,11 @@ async function refreshDemoData() {
   dataError.value = ''
 
   try {
-    demoData.value = await loadDemoData()
+    baseDemoData.value = await loadDemoData()
+    demoData.value = mergeLocalDemoChanges(baseDemoData.value)
   } catch (error) {
     if (requestId !== dataRequestId) return
-    console.error('No se pudieron cargar los datos de demostración desde Supabase.', error)
+    console.error('No se pudieron cargar los datos de demostración.', error)
     demoData.value = createEmptyDemoData()
     dataError.value = error.message || 'No se pudieron cargar los datos de Supabase.'
   } finally {
@@ -200,9 +218,71 @@ async function refreshDemoData() {
 function clearDemoData() {
   activeUserId = null
   dataRequestId += 1
+  baseDemoData.value = createEmptyDemoData()
   demoData.value = createEmptyDemoData()
   isDataLoading.value = false
   dataError.value = ''
+  localActionMessage.value = ''
+  localActionError.value = false
+}
+
+function handleLocalStorageChange(event) {
+  if (event.key !== LOCAL_DEMO_STORAGE_KEY && event.key !== null) return
+  refreshLocalDemoView()
+}
+
+function refreshLocalDemoView() {
+  try {
+    demoData.value = mergeLocalDemoChanges(baseDemoData.value)
+  } catch (error) {
+    showLocalActionMessage(error.message, true)
+  }
+}
+
+function handleCreateCitation(form) {
+  try {
+    const { citation, tutorings } = createLocalCitationRecords(form)
+    saveLocalCitation(citation, tutorings)
+    demoData.value = mergeLocalDemoChanges(baseDemoData.value)
+    showLocalActionMessage('Citación creada y guardada en este navegador; no se escribió en Supabase.')
+    navigateTo('mis-citaciones')
+  } catch (error) {
+    showLocalActionMessage(error.message || 'No se pudo guardar la citación local.', true)
+  }
+}
+
+function handleTutoringAttendanceUpdate({ id, status }) {
+  if (session.value?.role !== 'docente') {
+    showLocalActionMessage('Solo el docente puede registrar asistencia de tutorías.', true)
+    return
+  }
+
+  try {
+    saveLocalTutoringAttendance(id, status)
+    demoData.value = mergeLocalDemoChanges(baseDemoData.value)
+    showLocalActionMessage('Asistencia de la tutoría actualizada en este navegador; no se escribió en Supabase.')
+  } catch (error) {
+    showLocalActionMessage(error.message || 'No se pudo guardar la asistencia local.', true)
+  }
+}
+
+function handleResetLocalDemo() {
+  if (!window.confirm('Se borrarán las citaciones y los cambios de asistencia guardados en este navegador. Los datos de Supabase no se modificarán. ¿Continuar?')) {
+    return
+  }
+
+  try {
+    resetLocalDemoChanges()
+    demoData.value = mergeLocalDemoChanges(baseDemoData.value)
+    showLocalActionMessage('Se eliminaron los cambios locales. Los datos base de Supabase siguen intactos.')
+  } catch (error) {
+    showLocalActionMessage(error.message || 'No se pudieron borrar los cambios locales.', true)
+  }
+}
+
+function showLocalActionMessage(message, isError = false) {
+  localActionMessage.value = message
+  localActionError.value = isError
 }
 
 async function logout() {
@@ -244,6 +324,14 @@ async function logout() {
         <p v-if="session.testerPreview" class="tester-notice" role="status">
           Perfil de prueba local: {{ session.role }}. La cuenta autenticada sigue siendo {{ session.authEmail }}; no se inició sesión como otra persona.
         </p>
+        <p
+          v-if="localActionMessage"
+          class="data-notice"
+          :class="{ 'data-error': localActionError }"
+          :role="localActionError ? 'alert' : 'status'"
+        >
+          {{ localActionMessage }}
+        </p>
         <p v-if="isDataLoading" class="data-notice" role="status">Cargando datos de demostración…</p>
         <div v-else-if="dataError" class="data-notice data-error" role="alert">
           {{ dataError }}
@@ -258,6 +346,9 @@ async function logout() {
           :data-loading="isDataLoading"
           :data-error="dataError"
           @cancelar="navigateTo('inicio')"
+          @crear-citacion="handleCreateCitation"
+          @actualizar-asistencia-tutoria="handleTutoringAttendanceUpdate"
+          @reset-local-demo="handleResetLocalDemo"
           @logout="logout"
           @refresh-data="refreshDemoData"
         />

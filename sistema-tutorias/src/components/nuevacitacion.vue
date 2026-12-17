@@ -10,104 +10,95 @@
         <span class="heading-mark" aria-hidden="true">＋</span>
       </header>
 
-      <div class="citation-form">
-        <fieldset disabled class="read-only-fields">
+      <form class="citation-form" @submit.prevent="submitCitation">
         <section class="form-section summary-section" aria-labelledby="summary-title">
-          <h2 id="summary-title">Datos del curso</h2>
-          <table class="summary-table">
-            <tbody>
-              <tr v-for="item in summary" :key="item.label">
-                <th scope="row">{{ item.label }}</th>
-                <td>{{ item.value }}</td>
-              </tr>
-            </tbody>
-          </table>
+          <h2 id="summary-title">Materia y curso</h2>
+          <label class="field field--full" for="assignment">
+            <span>Asignación docente</span>
+            <select id="assignment" v-model="selectedAssignmentId" required :disabled="!teacherAssignments.length">
+              <option disabled value="">Seleccioná una materia y curso</option>
+              <option v-for="item in teacherAssignments" :key="item.id" :value="String(item.id)">
+                {{ item.year }}° · {{ item.subject }} · {{ item.day }} {{ item.schedule }}
+              </option>
+            </select>
+          </label>
+          <p v-if="!teacherAssignments.length" class="form-message" role="status">
+            No hay materias asignadas al perfil docente en los datos base.
+          </p>
         </section>
 
-        <section class="form-section" aria-labelledby="schedule-title">
-          <h2 id="schedule-title">Fecha y lugar</h2>
-          <div class="fields-grid">
-            <div class="field">
-              <label for="appointment-date">Día</label>
-              <input
-                id="appointment-date"
-                :value="preview.date || '2026-12-14'"
-                type="date"
-                required
-              />
-              <p v-if="formattedDate" class="date-preview" aria-live="polite">
-                {{ formattedDate }}
-              </p>
-            </div>
-
-            <div class="field">
-              <label for="appointment-time">Horario</label>
-              <input
-                id="appointment-time"
-                :value="preview.time || '09:00'"
-                type="time"
-                required
-              />
-            </div>
-
-            <div class="field field--full">
-              <label for="appointment-place">Lugar</label>
-              <select id="appointment-place" :value="preview.place || 'Aula 1'" required>
-                <option disabled value="">Seleccioná un lugar</option>
-                <option v-for="place in places" :key="place" :value="place">
-                  {{ place }}
-                </option>
-              </select>
-            </div>
-          </div>
+        <section class="form-section" aria-labelledby="students-title">
+          <h2 id="students-title">Estudiantes</h2>
+          <fieldset class="student-picker" :disabled="!selectedAssignment">
+            <legend>Seleccioná uno o más estudiantes del curso</legend>
+            <label v-for="student in eligibleStudents" :key="student.id" class="student-option">
+              <input v-model="selectedStudentIds" type="checkbox" :value="student.id" />
+              <span>{{ student.name }}</span>
+              <small>{{ student.code }}</small>
+            </label>
+            <p v-if="selectedAssignment && !eligibleStudents.length" class="form-message">
+              No hay estudiantes cargados para este curso.
+            </p>
+          </fieldset>
         </section>
 
         <div class="section-divider" role="separator"></div>
 
+        <section class="form-section" aria-labelledby="schedule-title">
+          <h2 id="schedule-title">Fecha y lugar</h2>
+          <div class="fields-grid">
+            <label class="field">
+              <span>Fecha</span>
+              <input v-model="date" type="date" :min="today" required />
+            </label>
+            <label class="field">
+              <span>Horario</span>
+              <input v-model="time" type="time" required />
+            </label>
+            <label class="field field--full" for="appointment-place">
+              <span>Lugar</span>
+              <select id="appointment-place" v-model="place" required>
+                <option v-for="item in places" :key="item" :value="item">{{ item }}</option>
+              </select>
+            </label>
+          </div>
+        </section>
+
         <section class="form-section details-section" aria-labelledby="details-title">
           <h2 id="details-title">Datos de la citación</h2>
           <div class="fields-grid">
-            <div class="field field--full">
-              <label for="reason">Motivo de citación</label>
-              <input id="reason" :value="`Apoyo en ${preview.subject || 'Matemática'}`" type="text" required />
-            </div>
-
-            <div class="field field--full">
-              <label for="content">Contenido y trabajos</label>
-              <textarea id="content" :value="`Actividad de repaso de ${preview.subject || 'Matemática'}.`" rows="3" required></textarea>
-            </div>
-
-            <div class="field field--full">
-              <label for="observations">Observaciones</label>
-              <textarea id="observations" value="Registro sintético para vista previa." rows="3"></textarea>
-            </div>
-
+            <label class="field field--full" for="reason">
+              <span>Motivo</span>
+              <input id="reason" v-model.trim="reason" type="text" maxlength="160" required />
+            </label>
+            <label class="field field--full" for="content">
+              <span>Contenido y trabajos</span>
+              <textarea id="content" v-model.trim="content" rows="3" maxlength="1000" required></textarea>
+            </label>
+            <label class="field field--full" for="observations">
+              <span>Observaciones (opcional)</span>
+              <textarea id="observations" v-model.trim="observations" rows="3" maxlength="1000"></textarea>
+            </label>
             <fieldset class="field field--full notification-field">
-              <legend>Notificación</legend>
+              <legend>Canal de notificación (simulado)</legend>
               <div class="notification-options">
                 <label
                   v-for="option in notificationOptions"
                   :key="option.value"
                   class="notification-option"
-                  :class="{ 'is-selected': option.value === 'email' }"
+                  :class="{ 'is-selected': notification === option.value }"
                 >
-                  <input
-                    type="radio"
-                    name="notification"
-                    :value="option.value"
-                    :checked="option.value === 'email'"
-                    required
-                  />
+                  <input v-model="notification" type="radio" name="notification" :value="option.value" />
                   <span>{{ option.label }}</span>
                 </label>
               </div>
             </fieldset>
           </div>
         </section>
-        </fieldset>
 
+        <p v-if="formError" class="form-message form-error" role="alert">{{ formError }}</p>
         <footer class="form-actions">
-          <p class="read-only-note">Vista previa de solo lectura: no se crean citaciones.</p>
+          <p class="read-only-note">Se guardará en el almacenamiento local de este navegador. No se envía a Supabase ni se mandan notificaciones.</p>
           <button
             class="action-button action-button--cancel"
             type="button"
@@ -115,32 +106,60 @@
           >
             Volver
           </button>
+          <button class="action-button action-button--submit" type="submit" :disabled="!selectedAssignment">
+            Crear citación
+          </button>
         </footer>
-      </div>
+      </form>
     </div>
   </section>
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 
 const props = defineProps({
   demoData: { type: Object, required: true },
   session: { type: Object, default: () => ({}) }
 })
-const emit = defineEmits(['cancelar'])
+const emit = defineEmits(['cancelar', 'crear-citacion'])
+const teacherCode = computed(() => props.session.demoCode || 'DOC-07')
+const teacherAssignments = computed(() => props.demoData.subjectAssignments
+  .filter((item) => item.teacherCode === teacherCode.value))
+const selectedAssignmentId = ref('')
+const selectedAssignment = computed(() => teacherAssignments.value
+  .find((item) => String(item.id) === selectedAssignmentId.value))
+const eligibleStudents = computed(() => selectedAssignment.value
+  ? props.demoData.students.filter((item) => item.year === selectedAssignment.value.year)
+  : [])
+const selectedStudentIds = ref([])
+const selectedStudents = computed(() => eligibleStudents.value
+  .filter((item) => selectedStudentIds.value.includes(item.id)))
+const date = ref(getLocalDate())
+const today = getLocalDate()
+const time = ref('09:00')
+const place = ref('Aula 1')
+const reason = ref('')
+const content = ref('')
+const observations = ref('')
+const notification = ref('Email')
+const formError = ref('')
 
-const preview = computed(() => {
-  const teacherCode = props.session.demoCode || 'DOC-07'
-  return props.demoData.tutorings.find((tutoring) => tutoring.teacherCode === teacherCode) || {}
+watch(teacherAssignments, (items) => {
+  if (!items.some((item) => String(item.id) === selectedAssignmentId.value)) {
+    selectedAssignmentId.value = items[0] ? String(items[0].id) : ''
+  }
+}, { immediate: true })
+
+watch(selectedAssignmentId, () => {
+  selectedStudentIds.value = []
+  formError.value = ''
 })
-const previewStudents = computed(() => preview.value.student || '')
-const summary = computed(() => [
-  { label: 'Curso', value: preview.value.course || '1°' },
-  { label: 'Materia', value: preview.value.subject || 'Matemática' },
-  { label: 'Docente', value: preview.value.teacher || 'Docente de muestra' },
-  { label: 'Estud. Seleccionados', value: previewStudents.value || 'Estudiantes de muestra' }
-])
+
+watch(selectedAssignment, (assignment) => {
+  const startTime = assignment?.schedule.split('–')[0]
+  if (startTime) time.value = startTime
+})
 
 const places = [
   'Aula 1',
@@ -154,23 +173,41 @@ const places = [
 ]
 
 const notificationOptions = [
-  { label: 'Email', value: 'email' },
-  { label: 'WhatsApp', value: 'whatsapp' },
-  { label: 'Ambos', value: 'ambos' }
+  { label: 'Email', value: 'Email' },
+  { label: 'WhatsApp', value: 'WhatsApp' },
+  { label: 'Ambos', value: 'Ambos' }
 ]
 
-const formattedDate = computed(() => {
-  const dateValue = preview.value.date || '2026-12-14'
-  const [year, month, day] = dateValue.split('-').map(Number)
-  const date = new Date(year, month - 1, day)
-  const label = new Intl.DateTimeFormat('es-AR', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long'
-  }).format(date)
+function submitCitation() {
+  formError.value = ''
+  if (!selectedAssignment.value || !selectedStudents.value.length) {
+    formError.value = 'Seleccioná una materia y al menos un estudiante.'
+    return
+  }
 
-  return label.charAt(0).toLocaleUpperCase('es-AR') + label.slice(1)
-})
+  if (date.value < today) {
+    formError.value = 'La fecha de la citación no puede ser anterior a hoy.'
+    return
+  }
+
+  emit('crear-citacion', {
+    assignment: selectedAssignment.value,
+    students: selectedStudents.value,
+    date: date.value,
+    time: time.value,
+    place: place.value,
+    reason: reason.value,
+    content: content.value,
+    observations: observations.value,
+    notification: notification.value
+  })
+}
+
+function getLocalDate() {
+  const now = new Date()
+  now.setMinutes(now.getMinutes() - now.getTimezoneOffset())
+  return now.toISOString().slice(0, 10)
+}
 </script>
 
 <style scoped>
@@ -231,13 +268,6 @@ const formattedDate = computed(() => {
 
 .citation-form {
   padding-top: 8px;
-}
-
-.read-only-fields {
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
 }
 
 .read-only-note {
@@ -301,7 +331,55 @@ const formattedDate = computed(() => {
   grid-column: 1 / -1;
 }
 
+.student-picker {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.student-picker legend {
+  margin-bottom: 12px;
+  color: #6b6577;
+  font-size: 13px;
+}
+
+.student-option {
+  display: flex;
+  min-height: 46px;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid #c9c2b7;
+  border-radius: 8px;
+  background: #fffdf9;
+  cursor: pointer;
+}
+
+.student-option input,
+.notification-option input {
+  accent-color: #6b9a55;
+}
+
+.student-option small {
+  margin-left: auto;
+  color: #6b6577;
+}
+
+.form-message {
+  margin: 12px 0 0;
+  color: #6b6577;
+  font-size: 13px;
+}
+
+.form-error {
+  color: #8d3932;
+}
+
 .field > label,
+.field > span,
 .notification-field legend {
   color: #393441;
   font-size: 13px;
@@ -438,6 +516,11 @@ const formattedDate = computed(() => {
 .action-button--submit {
   border-color: #46733c;
   background: #e2eeda;
+}
+
+.action-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
   color: #36542f;
 }
 

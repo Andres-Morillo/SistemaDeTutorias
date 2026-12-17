@@ -21,6 +21,7 @@ const menuByRole = {
     { id: 'perfil-docente', icon: '♙', label: 'Mi perfil' },
     { id: 'nueva-citacion', icon: '➕', label: 'Nueva citación' },
     { id: 'mis-citaciones', icon: '📋', label: 'Mis citaciones' },
+    { id: 'asistencia-docente', icon: '✓', label: 'Asistencia de tutorías' },
     { id: 'materias', icon: '📖', label: 'Materias' },
     { id: 'estudiantes-docente', icon: '👥', label: 'Mis estudiantes' },
     { id: 'horarios', icon: '📅', label: 'Horario de tutorías' },
@@ -47,6 +48,7 @@ const menuByRole = {
     { id: 'profesores-coordinacion', icon: '👩‍🏫', label: 'Profesores' },
     { id: 'observaciones-coordinacion', icon: '📝', label: 'Observaciones' },
     { id: 'tutorias-coordinacion', icon: '📅', label: 'Tutorías' },
+    { id: 'asistencia-coordinacion', icon: '✓', label: 'Asistencia' },
     { id: 'configuracion', icon: '⚙️', label: 'Configuración' }
   ]
 }

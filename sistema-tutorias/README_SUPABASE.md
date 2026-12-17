@@ -1,8 +1,8 @@
-# Demostración de Supabase en solo lectura
+# Demostración con Supabase y cambios locales
 
 ## Alcance
 
-La aplicación es una SPA de Vue 3 sin Vue Router. `App.vue` selecciona las vistas por perfil y carga el conjunto de demostración una vez por sesión autenticada. Las vistas consultan el mismo conjunto de datos; filtros, búsquedas, paginación y navegación solo cambian la interfaz.
+La aplicación es una SPA de Vue 3 sin Vue Router. `App.vue` selecciona las vistas por perfil y carga el conjunto base de demostración desde Supabase por sesión autenticada. Las acciones de prueba se guardan en `localStorage`; la app nunca escribe cambios académicos en Supabase.
 
 Todos los nombres y registros académicos incluidos por `setup.sql` son sintéticos. El script crea perfiles de acceso en `demo_usuarios`, pero no crea cuentas de Supabase Auth ni contiene contraseñas. **Es un reinicio destructivo de la demo:** elimina las tablas `public.demo_*` listadas y `public.tutorias`, junto con sus filas, y las vuelve a crear. No usa `CASCADE`, no toca `auth.users` y no elimina otras tablas. Hacé una copia de seguridad antes de ejecutarlo; no lo uses en producción.
 
@@ -42,6 +42,14 @@ Todos los nombres y registros académicos incluidos por `setup.sql` son sintéti
 
    Para recorrer otros perfiles de muestra sin cerrar la sesión, primero iniciá sesión con una cuenta Auth válida. En desarrollo local podés abrir `http://localhost:5173/?tester=estudiante`, `?tester=docente`, `?tester=preceptor`, `?tester=coordinador` o `?tester=director`. Los perfiles de prueba muestran a Andres Morillo (EST-1-03), Luis Siccardi (DOC-07), Micaela Sacci, Maria Luz Lucero y Josefina Gomez. Este modo solo simula el perfil visible en el frontend y usa datos sintéticos; **no inicia sesión como otra cuenta ni evita Supabase Auth**. Solo está habilitado con Vite en modo desarrollo y se ignora en una compilación de producción.
 
+## Cambios locales de la demostración
+
+- **Nueva citación:** el docente selecciona una asignación, uno o más estudiantes, fecha, horario, lugar, motivo y canal de notificación simulado. Crear la citación agrega una citación y una tutoría local por estudiante.
+- Las tutorías creadas aparecen en las citaciones del docente y en el panel del estudiante correspondiente. Para probarlo, creá una citación para Andres Morillo (EST-1-03) y cambiá al perfil `?tester=estudiante` en el mismo navegador.
+- **Asistencia de tutorías:** el docente puede marcar presentes, ausentes o pendientes después del horario programado. Preceptoría y coordinación consultan el registro, sin editarlo.
+- Las modificaciones se guardan bajo la clave `sistema-tutorias:demo-changes:v1` del navegador. Se conservan al cambiar de cuenta o perfil **en el mismo navegador y origen**, pero no se sincronizan entre dispositivos ni navegadores.
+- En **Configuración → Restablecer cambios locales** se borran las citaciones y cambios de asistencia de prueba del navegador. Esto no modifica Supabase. Los canales Email/WhatsApp son solo una simulación: no se envían mensajes.
+
 ## Modelo de datos
 
 | Tabla | Uso y relaciones |
@@ -60,12 +68,13 @@ Todos los nombres y registros académicos incluidos por `setup.sql` son sintéti
 
 Las relaciones se implementan con claves foráneas. Hay índices para búsquedas por curso, docente y fecha. El conjunto inicial contiene **6 cursos, 16 materias, 8 docentes, 30 estudiantes (5 por año), 77 asignaciones curso-materia, 18 tutorías, 30 asistencias, 12 citaciones, 17 vínculos de estudiantes a citaciones y 12 observaciones**.
 
-## RLS y modo de solo lectura
+## RLS y escrituras locales
 
 - RLS queda activo en todas las tablas `demo_*`.
 - Solo el rol autenticado recibe `SELECT`; `anon` no tiene acceso. En `demo_usuarios`, cada cuenta puede leer únicamente su propio perfil según el correo del token.
 - Se revocan permisos de escritura a `PUBLIC`, `anon` y `authenticated`. No se crean políticas de `INSERT`, `UPDATE` ni `DELETE`.
-- La interfaz no envía escrituras de datos a Supabase ni guarda cambios académicos en `localStorage`. Los formularios de citación, asistencia, perfil y configuración son de consulta; cambiar contraseñas y recuperar cuentas está deshabilitado. Iniciar/cerrar sesión sigue disponible.
+- Las tablas de Supabase siguen siendo solo lectura desde la app. Las nuevas citaciones y cambios de asistencia se superponen en memoria a los datos base y se persisten únicamente en `localStorage`.
+- Perfil y configuración se consultan en modo de solo lectura; las notificaciones son simuladas. Iniciar/cerrar sesión sigue usando Supabase Auth.
 - Los datos `demo_*` son ficticios, por lo que todas las cuentas autenticadas pueden consultar el mismo conjunto de demostración. No uses este permiso amplio con datos reales de estudiantes.
 
 Podés comprobar permisos desde el SQL Editor:

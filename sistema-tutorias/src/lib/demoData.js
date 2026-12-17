@@ -142,7 +142,8 @@ export async function loadDemoData() {
       teacherCode: item.docente.codigo,
       teacher: fullName(item.docente),
       place: item.lugar,
-      status: item.estado
+      status: item.estado,
+      attendanceStatus: null
     })),
     attendance: attendanceRows.map((item) => ({
       id: item.id,

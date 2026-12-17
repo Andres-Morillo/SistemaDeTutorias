@@ -126,6 +126,16 @@
           </div>
         </section>
       </div>
+
+      <section class="local-reset-card" aria-labelledby="local-reset-title">
+        <div>
+          <h2 id="local-reset-title">Cambios locales de la demo</h2>
+          <p>Las citaciones y asistencias de prueba se guardan solo en este navegador.</p>
+        </div>
+        <button class="secondary-button" type="button" @click="emit('reset-local-demo')">
+          Restablecer cambios locales
+        </button>
+      </section>
     </main>
   </section>
 </template>
@@ -140,7 +150,7 @@ const props = defineProps({
   }
 })
 
-const emit = defineEmits(['logout'])
+const emit = defineEmits(['logout', 'reset-local-demo'])
 const openSection = ref('cuenta')
 const account = {
   name: props.session.name || '',
@@ -233,6 +243,29 @@ function requestLogout() {
   display: grid;
   gap: 14px;
   margin-top: 24px;
+}
+
+.local-reset-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  margin-top: 24px;
+  padding: 18px 20px;
+  border: 1.5px solid rgb(35 31 44 / 18%);
+  border-radius: 15px;
+  background: #fffdf9;
+}
+
+.local-reset-card h2 {
+  margin: 0 0 6px;
+  font-size: 15px;
+}
+
+.local-reset-card p {
+  margin: 0;
+  color: #6b6577;
+  font-size: 12px;
 }
 
 .settings-card {

@@ -14,13 +14,17 @@
         <section class="stats-grid student-stats" aria-label="Resumen académico">
           <article class="stat-card green"><span class="stat-icon">✓</span><small>Mi asistencia</small><strong>{{ studentAttendancePercent }}%</strong><span>{{ currentStudent?.code || 'Sin perfil vinculado' }}</span></article>
           <article class="stat-card purple"><span class="stat-icon">▣</span><small>Mis tutorías próximas</small><strong>{{ upcomingTutoringCount }}</strong><span>{{ currentStudent?.name || 'Perfil de muestra no encontrado' }}</span></article>
-          <article class="stat-card yellow"><span class="stat-icon">▤</span><small>Mi estado de seguimiento</small><strong>{{ currentStudent?.status || 'Sin perfil' }}</strong><span>{{ currentStudent?.followUp || 'Asigná demo_code en los metadatos de Auth.' }}</span></article>
+          <article class="stat-card yellow"><span class="stat-icon">▤</span><small>Mi estado de seguimiento</small><strong>{{ currentStudent?.status || 'Sin perfil' }}</strong><span>{{ currentStudent?.followUp || 'Revisá la asignación del perfil en demo_usuarios.' }}</span></article>
         </section>
         <section class="portal-card">
           <div class="card-heading"><div><span class="section-label">Agenda</span><h2>Próximas tutorías</h2></div></div>
           <div v-for="item in studentAgenda" :key="item.id" class="list-row">
             <span class="row-icon purple">▣</span>
-            <span class="row-copy"><strong>{{ item.subject }} · {{ item.course }}</strong><small>{{ item.teacher }} · {{ item.status }}</small></span>
+            <span class="row-copy">
+              <strong>{{ item.subject }} · {{ item.course }}</strong>
+              <small>{{ item.teacher }} · {{ item.status }}<span v-if="item.place"> · {{ item.place }}</span></small>
+              <small v-if="item.reason">{{ item.reason }}</small>
+            </span>
             <span class="row-date">{{ formatDate(item.date) }} · {{ item.time }}</span>
           </div>
           <p v-if="studentAgenda.length === 0" class="sample-note">No hay tutorías de muestra en la agenda.</p>
@@ -178,8 +182,9 @@ const dashboards = {
       { label: 'Materias a cargo', value: 0, note: 'asignadas al perfil de muestra', icon: '▤', color: 'blue' }
     ],
     links: [
-      { id: 'nueva-citacion', label: 'Vista previa de citación', description: 'Consultar un ejemplo; no se guarda', icon: '＋', color: 'yellow' },
+      { id: 'nueva-citacion', label: 'Nueva citación', description: 'Asignar tutoría a estudiantes', icon: '＋', color: 'yellow' },
       { id: 'estudiantes-docente', label: 'Mis estudiantes', description: 'Ver cursos y seguimiento', icon: '👥', color: 'green' },
+      { id: 'asistencia-docente', label: 'Registrar asistencia', description: 'Completar asistencia de tutorías realizadas', icon: '✓', color: 'purple' },
       { id: 'horarios', label: 'Mis horarios', description: 'Consultar tutorías', icon: '◷', color: 'blue' },
       { id: 'reporte-docente', label: 'Reportes', description: 'Revisar actividad', icon: '▤', color: 'purple' }
     ]
@@ -223,8 +228,9 @@ const dashboards = {
     links: [
       { id: 'estudiantes-coordinacion', label: 'Estudiantes', description: 'Consultar seguimiento', icon: '👥', color: 'green' },
       { id: 'profesores-coordinacion', label: 'Profesores', description: 'Ver equipo docente', icon: '♙', color: 'purple' },
-      { id: 'observaciones-coordinacion', label: 'Observaciones', description: 'Registrar seguimientos', icon: '▤', color: 'blue' },
-      { id: 'tutorias-coordinacion', label: 'Tutorías', description: 'Consultar agenda', icon: '▣', color: 'yellow' }
+      { id: 'observaciones-coordinacion', label: 'Observaciones', description: 'Consultar seguimientos', icon: '▤', color: 'blue' },
+      { id: 'tutorias-coordinacion', label: 'Tutorías', description: 'Consultar agenda', icon: '▣', color: 'yellow' },
+      { id: 'asistencia-coordinacion', label: 'Asistencia', description: 'Consultar asistencia de tutorías', icon: '✓', color: 'purple' }
     ]
   }
 }
@@ -256,17 +262,21 @@ const upcomingTutorings = computed(() => {
   return source.filter((item) => item.date >= today && ['Programada', 'Pendiente'].includes(item.status))
 })
 const upcomingTutoringCount = computed(() => upcomingTutorings.value.length)
+const decidedTutoringAttendance = computed(() => props.demoData.tutorings
+  .filter((item) => ['Presente', 'Ausente'].includes(item.attendanceStatus)))
 const attendancePercent = computed(() => {
-  const decidedAttendance = props.demoData.attendance.filter((item) => item.status !== 'Pendiente')
-  if (!decidedAttendance.length) return 0
-  const present = decidedAttendance.filter((item) => item.status === 'Presente').length
-  return Math.round((present / decidedAttendance.length) * 100)
+  if (!decidedTutoringAttendance.value.length) return 0
+  const present = decidedTutoringAttendance.value.filter((item) => item.attendanceStatus === 'Presente').length
+  return Math.round((present / decidedTutoringAttendance.value.length) * 100)
 })
 const studentAttendancePercent = computed(() => {
   if (!currentStudent.value) return 0
-  const records = props.demoData.attendance.filter((item) => item.studentId === currentStudent.value.id && item.status !== 'Pendiente')
+  const records = props.demoData.tutorings.filter((item) => (
+    item.studentCode === currentStudent.value.code
+    && ['Presente', 'Ausente'].includes(item.attendanceStatus)
+  ))
   if (!records.length) return 0
-  return Math.round((records.filter((item) => item.status === 'Presente').length / records.length) * 100)
+  return Math.round((records.filter((item) => item.attendanceStatus === 'Presente').length / records.length) * 100)
 })
 const dynamicStats = computed(() => ({
   docente: [teacherStudents.value.length, upcomingTutoringCount.value, pendingCitationCount.value, new Set(teacherAssignments.value.map((item) => item.subjectId)).size],

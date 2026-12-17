@@ -3,86 +3,173 @@
     <main class="content">
       <header class="topbar">
         <div>
-          <span class="eyebrow">Seguimiento de tutorías</span>
-          <h1>Asistencia</h1>
-          <p>Consultá el registro de asistencia de la muestra.</p>
+          <span class="eyebrow">{{ canEdit ? 'Registro docente' : 'Seguimiento institucional' }}</span>
+          <h1>Asistencia de tutorías</h1>
+          <p>{{ canEdit ? 'Completá la asistencia cuando el encuentro ya haya ocurrido.' : 'Consultá la asistencia registrada por los docentes.' }}</p>
         </div>
-        <button class="bell" type="button" aria-label="Notificaciones">♧</button>
       </header>
       <section class="attendance-card">
         <div class="card-heading">
           <div>
-            <span class="section-label">Registro diario</span>
-            <h2>Control de asistencia</h2>
+            <span class="section-label">Registro por encuentro</span>
+            <h2>Tutorías y estudiantes</h2>
           </div>
-          <span class="status">Solo lectura</span>
+          <span class="status">{{ canEdit ? 'Edición local' : 'Solo consulta' }}</span>
         </div>
         <div class="filters">
-          <label>Fecha<input v-model="date" type="date" /></label
-          ><label
-            >Curso<select v-model="course">
-              <option v-for="item in demoData.courses" :key="item.id" :value="String(item.year)">{{ item.name }}</option>
-            </select></label
-          >
+          <label>Fecha
+            <select v-model="dateFilter">
+              <option value="Todas">Todas</option>
+              <option v-for="date in availableDates" :key="date" :value="date">{{ formatDate(date) }}</option>
+            </select>
+          </label>
+          <label>Curso
+            <select v-model="courseFilter">
+              <option value="Todos">Todos</option>
+              <option v-for="course in availableCourses" :key="course" :value="course">{{ course }}</option>
+            </select>
+          </label>
+          <label v-if="!canEdit">Docente
+            <select v-model="teacherFilter">
+              <option value="Todos">Todos</option>
+              <option v-for="teacher in availableTeachers" :key="teacher" :value="teacher">{{ teacher }}</option>
+            </select>
+          </label>
         </div>
-        <div class="list-heading">
-          <span>Estudiante</span><span>Estado</span>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Fecha y hora</th>
+                <th>Estudiante</th>
+                <th>Curso</th>
+                <th>Materia</th>
+                <th>Docente</th>
+                <th>Asistencia</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="tutoring in filteredTutorings" :key="tutoring.id">
+                <td>{{ formatDate(tutoring.date) }}<small>{{ tutoring.time }}</small></td>
+                <td>{{ tutoring.student }}</td>
+                <td>{{ tutoring.course }}</td>
+                <td>{{ tutoring.subject }}</td>
+                <td>{{ tutoring.teacher }}</td>
+                <td>
+                  <select
+                    v-if="canEdit"
+                    class="attendance-state"
+                    :class="attendanceClass(tutoring.attendanceStatus)"
+                    :value="tutoring.attendanceStatus || 'Pendiente'"
+                    :disabled="!canMarkAttendance(tutoring)"
+                    :aria-label="`Asistencia de ${tutoring.student} en ${tutoring.subject}`"
+                    @change="updateAttendance(tutoring.id, $event.target.value)"
+                  >
+                    <option value="Pendiente">Pendiente</option>
+                    <option value="Presente">Presente</option>
+                    <option value="Ausente">Ausente</option>
+                  </select>
+                  <span
+                    v-else
+                    class="attendance-state"
+                    :class="attendanceClass(tutoring.attendanceStatus)"
+                  >
+                    {{ tutoring.attendanceStatus || 'Sin registrar' }}
+                  </span>
+                  <small v-if="canEdit && !canMarkAttendance(tutoring)" class="lock-note">
+                    Se habilita después del horario programado.
+                  </small>
+                </td>
+              </tr>
+              <tr v-if="filteredTutorings.length === 0">
+                <td colspan="6" class="empty-state">No hay tutorías para los filtros seleccionados.</td>
+              </tr>
+            </tbody>
+          </table>
         </div>
-        <div v-for="student in students" :key="student.id" class="student-row">
-          <span class="student-name"
-            ><span class="avatar">{{ initials(student.name) }}</span
-            >{{ student.name }}</span
-          >
-          <span class="attendance-state" :class="student.status.toLocaleLowerCase('es')">{{ student.status }}</span>
-        </div>
-        <p v-if="students.length === 0" class="empty-state">No hay asistencias para ese curso y fecha.</p>
         <div class="summary">
-          <span
-            ><b>{{ presentCount }}</b> presentes</span
-          ><span
-            ><b>{{ absentCount }}</b> ausentes</span
-          ><span
-            ><b>{{ pendingCount }}</b> pendientes</span
-          >
+          <span><b>{{ presentCount }}</b> presentes</span>
+          <span><b>{{ absentCount }}</b> ausentes</span>
+          <span><b>{{ pendingCount }}</b> sin registrar o pendientes</span>
         </div>
-        <p class="message" role="note">Los cambios de asistencia están deshabilitados en esta vista de demostración.</p>
+        <p class="message" role="note">
+          {{ canEdit
+            ? 'La asistencia se guarda en este navegador y queda visible para preceptoría y coordinación; Supabase no se modifica.'
+            : 'Esta vista es de solo consulta. El docente registra la asistencia después de la tutoría.' }}
+        </p>
       </section>
     </main>
   </div>
 </template>
 
 <script setup>
-import { computed, ref, watch } from "vue";
+import { computed, ref } from 'vue'
 
 const props = defineProps({
-  demoData: { type: Object, required: true }
+  demoData: { type: Object, required: true },
+  session: { type: Object, default: () => ({}) }
 })
-const date = ref("");
-const course = ref("1");
-const attendance = computed(() => props.demoData.attendance)
-const students = computed(() => attendance.value
-  .filter((record) => record.date === date.value && String(record.year) === course.value)
-  .map((record) => ({ id: record.id, name: record.student, status: record.status })))
-const presentCount = computed(
-  () => students.value.filter((student) => student.status === "Presente").length,
-);
-const absentCount = computed(
-  () => students.value.filter((student) => student.status === "Ausente").length,
-);
-const pendingCount = computed(
-  () => students.value.filter((student) => student.status === "Pendiente").length,
-);
-watch(attendance, (records) => {
-  if (!records.some((record) => record.date === date.value)) {
-    date.value = records[0]?.date || "";
-  }
-}, { immediate: true });
-const initials = (name) =>
-  name
-    .split(" ")
-    .map((word) => word[0])
-    .join("")
-    .slice(0, 2);
+const emit = defineEmits(['actualizar-asistencia-tutoria'])
+const canEdit = computed(() => props.session.role === 'docente')
+const dateFilter = ref('Todas')
+const courseFilter = ref('Todos')
+const teacherFilter = ref('Todos')
+const roleTutorings = computed(() => {
+  const tutorings = props.demoData.tutorings
+  if (!canEdit.value) return tutorings
+  const teacherCode = props.session.demoCode || 'DOC-07'
+  return tutorings.filter((item) => item.teacherCode === teacherCode)
+})
+const availableDates = computed(() => [...new Set(roleTutorings.value.map((item) => item.date))]
+  .sort((first, second) => second.localeCompare(first)))
+const availableCourses = computed(() => [...new Set(roleTutorings.value.map((item) => item.course))]
+  .sort((first, second) => first.localeCompare(second, 'es')))
+const availableTeachers = computed(() => [...new Set(roleTutorings.value.map((item) => item.teacher))]
+  .sort((first, second) => first.localeCompare(second, 'es')))
+const filteredTutorings = computed(() => roleTutorings.value
+  .filter((item) => dateFilter.value === 'Todas' || item.date === dateFilter.value)
+  .filter((item) => courseFilter.value === 'Todos' || item.course === courseFilter.value)
+  .filter((item) => canEdit.value || teacherFilter.value === 'Todos' || item.teacher === teacherFilter.value)
+  .slice()
+  .sort((first, second) => (
+    second.date.localeCompare(first.date) || second.time.localeCompare(first.time)
+  )))
+const presentCount = computed(() => filteredTutorings.value
+  .filter((item) => item.attendanceStatus === 'Presente').length)
+const absentCount = computed(() => filteredTutorings.value
+  .filter((item) => item.attendanceStatus === 'Ausente').length)
+const pendingCount = computed(() => filteredTutorings.value.length - presentCount.value - absentCount.value)
+
+function updateAttendance(id, status) {
+  emit('actualizar-asistencia-tutoria', { id, status })
+}
+
+function canMarkAttendance(tutoring) {
+  if (!canEdit.value || tutoring.status === 'Anulada') return false
+  const today = getLocalDate()
+  if (tutoring.date < today) return true
+  if (tutoring.date > today) return false
+  return tutoring.time <= new Date().toTimeString().slice(0, 5)
+}
+
+function formatDate(value) {
+  const [year, month, day] = value.split('-').map(Number)
+  return new Intl.DateTimeFormat('es-AR', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric'
+  }).format(new Date(year, month - 1, day))
+}
+
+function attendanceClass(status) {
+  return status ? status.toLocaleLowerCase('es') : 'sin-registrar'
+}
+
+function getLocalDate() {
+  const now = new Date()
+  now.setMinutes(now.getMinutes() - now.getTimezoneOffset())
+  return now.toISOString().slice(0, 10)
+}
 </script>
 
 <style scoped>
@@ -100,77 +187,6 @@ const initials = (name) =>
   margin: calc(-1 * clamp(1rem, 3vw, 2rem));
   padding: 38px clamp(20px, 5vw, 64px);
   background: #faf5ec;
-}
-.sidebar {
-  width: 266px;
-  min-height: 100vh;
-  padding: 24px 18px;
-  border-right: 2px solid;
-  background: #fffdf9;
-  display: flex;
-  flex-direction: column;
-}
-.brand {
-  display: flex;
-  align-items: center;
-  gap: 11px;
-  color: inherit;
-  text-decoration: none;
-}
-.brand strong {
-  display: block;
-  font-size: 20px;
-}
-.brand small,
-.contact p {
-  display: block;
-  margin-top: 3px;
-  color: #6b6577;
-  font-size: 11px;
-}
-.logo {
-  display: grid;
-  place-items: center;
-  width: 43px;
-  height: 43px;
-  border: 2px solid;
-  border-radius: 12px;
-  background: #dceef9;
-}
-.menu {
-  display: grid;
-  gap: 5px;
-  margin-top: 42px;
-}
-.menu a {
-  display: flex;
-  gap: 12px;
-  padding: 11px 12px;
-  border-radius: 10px;
-  color: #6b6577;
-  text-decoration: none;
-  font-size: 13px;
-  font-weight: 600;
-}
-.menu a.active,
-.menu a:hover {
-  background: #f4eefb;
-  color: #6c4b9c;
-}
-.contact {
-  margin-top: auto;
-  padding: 17px;
-  border: 1.5px solid;
-  border-radius: 13px;
-  background: #faf5ec;
-  font-size: 12px;
-}
-.contact b {
-  font-size: 14px;
-}
-.contact p {
-  margin: 8px 0;
-  font-size: 12px;
 }
 .content {
   width: min(100%, 1000px);
@@ -194,27 +210,6 @@ const initials = (name) =>
 .topbar p {
   margin: 0;
   color: #6b6577;
-}
-.bell {
-  position: relative;
-  width: 40px;
-  height: 40px;
-  border: 1.5px solid;
-  border-radius: 50%;
-  background: #fffdf9;
-  font-size: 20px;
-}
-.bell b {
-  position: absolute;
-  right: -4px;
-  top: -5px;
-  width: 17px;
-  height: 17px;
-  border: 1px solid;
-  border-radius: 50%;
-  background: #e5b54c;
-  font-size: 10px;
-  line-height: 16px;
 }
 .attendance-card {
   margin-top: 30px;
@@ -267,24 +262,34 @@ const initials = (name) =>
   color: #231f2c;
   font: inherit;
 }
-.list-heading {
-  display: grid;
-  grid-template-columns: 1fr 320px;
-  padding: 21px 8px 11px;
+.table-wrap {
+  margin-top: 20px;
+  overflow-x: auto;
+}
+table {
+  width: 100%;
+  min-width: 760px;
+  border-collapse: collapse;
+  text-align: left;
+}
+th,
+td {
+  padding: 13px 10px;
+  border-bottom: 1px solid #e7e0d3;
+  font-size: 12px;
+}
+th {
   color: #6b6577;
   font-size: 11px;
   font-weight: 700;
-  border-bottom: 1.5px solid;
 }
-.student-row {
-  display: grid;
-  grid-template-columns: 1fr 320px;
-  align-items: center;
-  padding: 15px 8px;
-  border-bottom: 1px solid #e7e0d3;
+td small {
+  display: block;
+  margin-top: 4px;
+  color: #6b6577;
 }
 .attendance-state {
-  justify-self: start;
+  min-width: 116px;
   padding: 7px 10px;
   border: 1px solid #bfb7aa;
   border-radius: 8px;
@@ -292,6 +297,10 @@ const initials = (name) =>
   color: #86651d;
   font-size: 11px;
   font-weight: 700;
+}
+.attendance-state:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
 }
 .attendance-state.presente {
   border-color: #46733c;
@@ -303,59 +312,15 @@ const initials = (name) =>
   background: #f6dddd;
   color: #914d48;
 }
+.attendance-state.sin-registrar {
+  border-color: #bfb7aa;
+  background: #f4f0e8;
+  color: #6b6577;
+}
 .empty-state {
   margin: 18px 0 0;
   color: #6b6577;
   font-size: 13px;
-}
-.student-name {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-weight: 600;
-}
-.avatar {
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  border: 1px solid;
-  border-radius: 50%;
-  background: #f4eefb;
-  color: #6c4b9c;
-  font-size: 10px;
-  font-weight: 700;
-}
-.state-buttons {
-  display: flex;
-  gap: 6px;
-}
-.state-buttons button {
-  padding: 7px 9px;
-  border: 1px solid #bfb7aa;
-  border-radius: 8px;
-  background: #fffdf9;
-  color: #6b6577;
-  font-size: 10px;
-  cursor: pointer;
-}
-.state-buttons button.selected {
-  border-color: #46733c;
-  background: #e2eeda;
-  color: #46733c;
-  font-weight: 700;
-}
-.state-buttons button.absent {
-  border-color: #a65b55;
-  background: #f6dddd;
-  color: #914d48;
-  font-weight: 700;
-}
-.state-buttons button.pending {
-  border-color: #ad852c;
-  background: #faebc7;
-  color: #86651d;
-  font-weight: 700;
 }
 .summary {
   display: flex;
@@ -369,19 +334,6 @@ const initials = (name) =>
   font-size: 17px;
   margin-right: 4px;
 }
-.save {
-  display: block;
-  margin: 25px 0 0 auto;
-  padding: 13px 18px;
-  border: 1.5px solid;
-  border-radius: 10px;
-  background: #6b9a55;
-  font-weight: 700;
-  cursor: pointer;
-}
-.save span {
-  font-size: 18px;
-}
 .message {
   margin: 15px 0 0;
   text-align: right;
@@ -392,17 +344,6 @@ const initials = (name) =>
 @media (max-width: 750px) {
   .content {
     padding: 0;
-  }
-  .list-heading,
-  .student-row {
-    grid-template-columns: 1fr;
-  }
-  .list-heading span:last-child {
-    display: none;
-  }
-  .state-buttons {
-    margin-top: 10px;
-    flex-wrap: wrap;
   }
 }
 @media (max-width: 550px) {
@@ -425,9 +366,6 @@ const initials = (name) =>
   }
   .summary {
     flex-wrap: wrap;
-  }
-  .save {
-    width: 100%;
   }
 }
 

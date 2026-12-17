@@ -24,15 +24,10 @@ const reports = [
   { id: 'students', title: 'Estudiantes citados', description: 'Analizá el seguimiento individual', icon: '●', color: 'yellow' }
 ]
 const teacherCode = computed(() => props.session.demoCode || 'DOC-07')
-const teacherYears = computed(() => new Set(
-  props.demoData.subjectAssignments
-    .filter((item) => item.teacherCode === teacherCode.value)
-    .map((item) => item.year)
-))
 const teacherCitations = computed(() => props.demoData.citations
   .filter((item) => item.teacherCode === teacherCode.value))
-const teacherAttendance = computed(() => props.demoData.attendance
-  .filter((item) => teacherYears.value.has(item.year)))
+const teacherAttendance = computed(() => props.demoData.tutorings
+  .filter((item) => item.teacherCode === teacherCode.value && ['Presente', 'Ausente'].includes(item.attendanceStatus)))
 function generate() {
   if (from.value > to.value) {
     message.value = 'La fecha inicial debe ser anterior a la fecha final.'

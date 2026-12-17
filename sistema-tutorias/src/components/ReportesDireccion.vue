@@ -100,7 +100,7 @@ function generate() {
     return;
   }
   const counts = {
-    attendance: props.demoData.attendance.length,
+    attendance: props.demoData.tutorings.filter((item) => ['Presente', 'Ausente'].includes(item.attendanceStatus)).length,
     sessions: props.demoData.tutorings.filter((item) => item.status === "Realizada").length,
     observations: props.demoData.observations.length,
     academic: props.demoData.students.filter((item) => item.status === "En seguimiento").length
